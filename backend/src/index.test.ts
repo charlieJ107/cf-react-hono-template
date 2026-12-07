@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import app from "./index";
-import { messageListResponseSchema } from "@shared/dto/messages";
+import { messageListResponseSchema } from "@server/dto/messages";
 
 describe("GET /api/health", () => {
     it("returns 200 with status ok", async () => {

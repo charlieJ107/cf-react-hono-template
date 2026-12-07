@@ -1,16 +1,10 @@
 {
   "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.client.tsbuildinfo",
+    "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.frontend.tsbuildinfo",
     "target": "ESNext",
-    "lib": [
-      "ESNext",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "module": "ESNext",
-    "types": [
-      "vite/client"
-    ],
+    "types": ["vite/client"],
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "moduleResolution": "bundler",
@@ -26,19 +20,9 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     "paths": {
-      "@client/*": [
-        "./src/client/*"
-      ],
-      "@server/*": [
-        "./src/server/*"
-      ],
-      "@shared/*": [
-        "./src/shared/*"
-      ]
-    },
+      "@client/*": ["./src/*"],
+      "@server/*": ["../backend/src/*"]
+    }
   },
-  "include": [
-    "src/client",
-    "src/shared"
-  ]
+  "include": ["src"]
 }

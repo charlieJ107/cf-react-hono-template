@@ -3,7 +3,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@client/components
 import {
     messageListResponseSchema,
     type MessageListResponseDto,
-} from "@shared/dto/messages";
+} from "backend/dto/messages";
 
 const fetcher = (url: string) =>
     fetch(url, { credentials: "include" })
