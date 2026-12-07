@@ -5,15 +5,13 @@ export default defineConfig({
   publicDir: false,
   resolve: {
     alias: {
-      "@client": path.resolve(__dirname, "src/client"),
-      "@server": path.resolve(__dirname, "src/server"),
-      "@shared": path.resolve(__dirname, "src/shared"),
+      "@server": path.resolve(__dirname, "src"),
     },
   },
   build: {
     outDir: "dist/node",
     emptyOutDir: true,
-    ssr: "src/server/entry.node.ts",
+    ssr: "src/entry.node.ts",
     rollupOptions: {
       output: {
         entryFileNames: "entry.node.js",

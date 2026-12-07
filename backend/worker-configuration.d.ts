@@ -10,7 +10,7 @@ interface __BaseEnv_Env {
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
-		mainModule: typeof import("./src/server/entry.cloudflare");
+		mainModule: typeof import("./src/entry.cloudflare");
 	}
 	interface Env extends __BaseEnv_Env {}
 }

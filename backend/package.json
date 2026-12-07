@@ -1,0 +1,14 @@
+{
+  "name": "backend",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./app": "./src/index.ts",
+    "./dto/*": "./src/dto/*.ts"
+  },
+  "scripts": {
+    "build:node": "vite build",
+    "start": "node dist/node/entry.node.js",
+    "test": "vitest run"
+  }
+}

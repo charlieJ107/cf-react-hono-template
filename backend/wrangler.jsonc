@@ -1,7 +1,7 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
+	"$schema": "../node_modules/wrangler/config-schema.json",
 	"name": "cf-react-hono-template",
-	"main": "./src/server/entry.cloudflare.ts",
+	"main": "./src/entry.cloudflare.ts",
 	"compatibility_date": "2026-03-08",
 	"compatibility_flags": [
 		"nodejs_compat"

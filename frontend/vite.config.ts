@@ -4,18 +4,17 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { cloudflare } from "@cloudflare/vite-plugin";
 
-// https://vite.dev/config/
+// The Cloudflare build: the SPA and the Worker (backend/src/entry.cloudflare.ts) in one Vite run.
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    cloudflare(),
+    cloudflare({ configPath: "../backend/wrangler.jsonc" }),
   ],
   resolve: {
     alias: {
-      '@client': path.resolve(__dirname, 'src/client'),
-      '@server': path.resolve(__dirname, 'src/server'),
-      '@shared': path.resolve(__dirname, 'src/shared'),
+      '@client': path.resolve(__dirname, 'src'),
+      '@server': path.resolve(__dirname, '../backend/src'),
     },
   },
 })

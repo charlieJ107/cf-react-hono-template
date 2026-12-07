@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import meApp from "./me";
 import type { AppHonoEnv } from "@server/env";
-import { messageListResponseSchema } from "@shared/dto/messages";
+import { messageListResponseSchema } from "@server/dto/messages";
 
 const app = new Hono<AppHonoEnv>();
 

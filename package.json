@@ -7,27 +7,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "vite",
-    "start": "npm run start:node",
-    "build": "npm run build:cf",
-    "build:cf": "tsc -b && vite build",
-    "build:node": "tsc -b && vite build --config vite.config.client.ts && vite build --config vite.config.node.ts",
-    "lint": "eslint .",
-    "preview": "vite preview",
-    "start:node": "node dist/node/entry.node.js",
-    "docker:build": "docker build -t cf-react-hono-template-node .",
-    "docker:run": "docker run --rm --env-file .env -p 3000:3000 cf-react-hono-template-node",
-    "auth:generate": "npx auth@latest generate --config better-auth.config.ts --output ./schema.sql --yes",
-    "db:migrate:d1:local": "wrangler d1 migrations apply cf-react-hono-template --local",
-    "db:migrate:d1:remote": "wrangler d1 migrations apply cf-react-hono-template --remote",
-    "db:migrate:postgres:latest": "kysely migrate latest",
-    "db:migrate:postgres:up": "kysely migrate up",
-    "db:migrate:postgres:down": "kysely migrate down",
-    "db:migrate:postgres:status": "kysely migrate list",
-    "cf-typegen": "wrangler types",
-    "deploy": "npm run deploy:cf",
-    "deploy:cf": "npm run build:cf && wrangler deploy",
-    "check": "tsc -b && npm run build:cf && wrangler deploy --dry-run"
+    "dev": "npm run dev -w frontend",
+    "build:cf": "tsc -b && npm run build:cf -w frontend",
+    "build:node": "tsc -b && npm run build:node -w frontend && npm run build:node -w backend",
+    "start:node": "npm run start -w backend",
+    "test": "npm run test -w backend",
+    "check": "npm run build:cf && npm run deploy:dry -w frontend"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.9",
@@ -72,5 +57,9 @@
     "vite": "^8.0.12",
     "vitest": "^4.1.6",
     "wrangler": "^4.94.0"
-  }
+  },
+  "workspaces": [
+    "frontend",
+    "backend"
+  ]
 }

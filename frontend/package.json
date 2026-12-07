@@ -1,0 +1,14 @@
+{
+  "name": "frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:cf": "vite build",
+    "build:node": "vite build --config vite.config.node.ts",
+    "deploy:dry": "wrangler deploy --dry-run"
+  },
+  "dependencies": {
+    "backend": "*"
+  }
+}
