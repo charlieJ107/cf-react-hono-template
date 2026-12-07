@@ -1,27 +1,21 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Index from "@client/app/index";
-import NotFound from "@client/app/notfound";
-import Messages from "@client/app/messages";
-import SignIn from "@client/app/sign-in";
-import SignUp from "@client/app/sign-up";
-import Dashboard from "@client/app/dashboard";
-import { AppShell } from "@client/components/app/shell";
+import { RouterProvider } from "react-router/dom";
+import { SWRConfig } from "swr";
+import { swrConfig } from "@/api/swr-config";
+import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { router } from "./app/router";
 
-function App() {
+/** Cross-cutting providers, mounted exactly once. */
+export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Index />} />
-        <Route path="/sign-in" element={<SignIn />} />
-        <Route path="/sign-up" element={<SignUp />} />
-        <Route element={<AppShell />}>
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/messages" element={<Messages />} />
-        </Route>
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </BrowserRouter>
-  )
+    <ThemeProvider defaultTheme="system">
+      <SWRConfig value={swrConfig}>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+          <Toaster richColors />
+        </TooltipProvider>
+      </SWRConfig>
+    </ThemeProvider>
+  );
 }
-
-export default App

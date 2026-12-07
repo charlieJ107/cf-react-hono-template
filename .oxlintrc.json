@@ -1,0 +1,120 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Shared base for the whole repo. frontend/.oxlintrc.json extends this with React rules.
+  // Import resolution uses the nearest tsconfig.json of each file, so frontend and backend
+  // resolve with their own settings.
+  "plugins": ["typescript", "oxc"],
+  // Type-aware rules run through oxlint-tsgolint (typescript-go, same compiler as TS 7).
+  "options": { "typeAware": true },
+  "rules": {
+    // tsc does not report @deprecated APIs; this makes them fail lint (and CI) instead.
+    "typescript/no-deprecated": "error"
+  },
+  "overrides": [
+    {
+      // Archived OpenSpec experiments are frozen records, pinned to the APIs of their time.
+      "files": ["openspec/**"],
+      "rules": { "typescript/no-deprecated": "off" }
+    },
+    {
+      // Backend core is platform-neutral (see AGENTS.md): no infra/, runtime/ or Node built-ins.
+      "files": ["backend/src/app.ts", "backend/src/settings-registry.ts", "backend/src/{routes,modules,ports,jobs,tenancy,secrets,auth,db,config,http}/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["**/infra/**", "**/runtime/**"], "message": "Core code must not import infra/ or runtime/; inject dependencies instead." },
+              { "group": ["node:*", "node:*/**"], "message": "Core code must stay platform-neutral; use Web-standard APIs." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The direction rule (docs/removing-a-feature.md): a module
+      // imports only the modules it is built on, so deleting a feature never breaks a module below it, and
+      // no module imports modules/chat, the harness built on all of them. Chat, routes/, app.ts and
+      // runtime/ have no list: they name every feature. Each module has an override below with its
+      // allow-list of sibling modules; this one covers a module that has none yet.
+      // Every override replaces the rule for its files, so each repeats the core-layer patterns and the
+      // chat pattern. In oxlint (1.88) a negated entry that matches an import lets it through every
+      // group of the override, bans included; so an allow-list negates only what it allows (a module, or
+      // an entry file where a narrower rule follows), and never a path such as "../../**" that also
+      // leads to infra/. In an allow-list, "../[!.]*/**" is any sibling module (it does not match
+      // "../..", so the rest of the backend and the shared test files stay reachable) and
+      // "../../modules/**" closes the detour to a sibling through the modules directory.
+      "files": ["backend/src/modules/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["**/infra/**", "**/runtime/**"], "message": "Core code must not import infra/ or runtime/; inject dependencies instead." },
+              { "group": ["node:*", "node:*/**"], "message": "Core code must stay platform-neutral; use Web-standard APIs." },
+              { "group": ["**/chat/**"], "message": "No module imports modules/chat: chat is the harness built on the modules, never below one." },
+              { "group": ["**/app.js", "**/routes/**", "**/settings-registry.js", "backend/app"], "message": "A module must not import app.ts, routes/ or settings-registry.ts: they are built on the modules. A test that drives the app may, in an override of its own." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // modules/messages is built on models.
+      "files": ["backend/src/modules/messages/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["../[!.]*/**", "../../modules/**", "!../models/**"], "message": "modules/messages imports, of the other modules, only models: the modules it is built on. To add one, edit this list in .oxlintrc.json and say why in the change that adds it." },
+              { "group": ["**/infra/**", "**/runtime/**"], "message": "Core code must not import infra/ or runtime/; inject dependencies instead." },
+              { "group": ["node:*", "node:*/**"], "message": "Core code must stay platform-neutral; use Web-standard APIs." },
+              { "group": ["**/chat/**"], "message": "No module imports modules/chat: chat is the harness built on the modules, never below one." },
+              { "group": ["**/app.js", "**/routes/**", "**/settings-registry.js", "backend/app"], "message": "A module must not import app.ts, routes/ or settings-registry.ts: they are built on the modules. A test that drives the app may, in an override of its own." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // modules/settings is built on no other module.
+      "files": ["backend/src/modules/settings/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["../[!.]*/**", "../../modules/**"], "message": "modules/settings imports no other module: it is built on none. To add one, edit this list in .oxlintrc.json and say why in the change that adds it." },
+              { "group": ["**/infra/**", "**/runtime/**"], "message": "Core code must not import infra/ or runtime/; inject dependencies instead." },
+              { "group": ["node:*", "node:*/**"], "message": "Core code must stay platform-neutral; use Web-standard APIs." },
+              { "group": ["**/chat/**"], "message": "No module imports modules/chat: chat is the harness built on the modules, never below one." },
+              { "group": ["**/app.js", "**/routes/**", "**/settings-registry.js", "backend/app"], "message": "A module must not import app.ts, routes/ or settings-registry.ts: they are built on the modules. A test that drives the app may, in an override of its own." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // A file in a nested folder of a module (modules/x/sub/): the lists above are written for files directly
+      // in a module, where "../y" is a sibling module; one folder deeper it is "../../y". No module has
+      // such a folder today apart from tools/<tool>/, whose overrides follow. A nested folder imports no
+      // sibling module until it gets an override of its own with its module's list.
+      "files": ["backend/src/modules/*/*/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["../../[!.]*/**", "../../../modules/**"], "message": "A nested folder of a module imports no other module until it has an override with its module's list in .oxlintrc.json." },
+              { "group": ["**/infra/**", "**/runtime/**"], "message": "Core code must not import infra/ or runtime/; inject dependencies instead." },
+              { "group": ["node:*", "node:*/**"], "message": "Core code must stay platform-neutral; use Web-standard APIs." },
+              { "group": ["**/chat/**"], "message": "No module imports modules/chat: chat is the harness built on the modules, never below one." },
+              { "group": ["**/app.js", "**/routes/**", "**/settings-registry.js", "backend/app"], "message": "A module must not import app.ts, routes/ or settings-registry.ts: they are built on the modules. A test that drives the app may, in an override of its own." }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

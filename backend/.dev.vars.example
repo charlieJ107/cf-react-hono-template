@@ -1,0 +1,13 @@
+# Variables of the Worker in local development (`npm run dev`). Copy to backend/.dev.vars.
+# In production: non-secret values go in wrangler.jsonc `vars`, secrets in `wrangler secret put`.
+NODE_ENV=development
+# The address the browser uses: the Vite dev server, which also runs the Worker.
+BETTER_AUTH_URL=http://localhost:5173
+# Generate with: npx auth secret
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret
+# BETTER_AUTH_SECRETS=1:replace-with-a-long-random-secret
+ADMIN_EMAIL=
+# OIDC client registered at auth.zhuoling.space. Sign-in is disabled when unset.
+ZHUOLING_SPACE_CLIENT_ID=
+ZHUOLING_SPACE_CLIENT_SECRET=
+LOG_LEVEL=
