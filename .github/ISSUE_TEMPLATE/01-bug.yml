@@ -1,0 +1,42 @@
+name: Bug report
+description: Tell us what went wrong and what you expected.
+title: '[Bug] '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please write in English and search existing issues first. No development experience
+        or proposed implementation is required. Remove secrets, tokens, cookies, private
+        conversations, and personal information from logs and screenshots. Report suspected
+        vulnerabilities through a private channel confirmed with the maintainer.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: Describe the problem and how it affects you.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can we reproduce it?
+      description: Describe what you did before the problem occurred. Say if it is intermittent.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+      description: Explain the result you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context (optional)
+      description: >-
+        Include the affected feature, selected model, browser/device, approximate time,
+        or redacted error messages when useful. You do not need to know the software version.
+    validations:
+      required: false
