@@ -1,0 +1,32 @@
+name: Feature request
+description: Share a need or an idea that would help you.
+title: '[Feature Request] '
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please write in English and search existing issues first. No development experience
+        or proposed implementation is required. Keep secrets and private user data out of
+        examples and attachments.
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe your use case and the difficulty you face today.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would help?
+      description: Describe the behavior or outcome you want. You do not need to explain how to build it.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context (optional)
+      description: Share examples, alternatives you have tried, or other useful context.
+    validations:
+      required: false

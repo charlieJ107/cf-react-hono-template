@@ -1,0 +1,58 @@
+# OpenSpec project config. How this maps onto docs/coding.md is in docs/workflow.md.
+schema: zhuoling.space.en
+
+# Injected into every artifact prompt. Pointers only; the documents themselves are
+# the source of truth and are not repeated here.
+context: |
+  This repository follows docs/coding.md (the SDD working agreement) with OpenSpec
+  as the timeline engine; the mapping is docs/workflow.md. Before writing any
+  artifact, read AGENTS.md, docs/coding.md, the root durable layer (docs/goal.md,
+  docs/philosophy.md, docs/requirements.md, docs/design.md) and
+  the durable docs of the module being changed (docs/<module>/requirements.md,
+  design.md, decisions.md when present). Do not load openspec/changes/archive/
+  unless you have a specific question about history.
+  Capability paths are <module>/<capability>, where <module> is a row of the module
+  table in docs/design.md §11. Change names are <kind>-<topic> with kind one of
+  feature | bugfix | refactor | migration | experiment | hotfix.
+  coding.md §1.1 (calibrated escalation), §4 (pin the contract, free the
+  construction), §5 (verification against the contract, never against the
+  artifact) and §6 (task tiers) apply to every workflow. The user holds final
+  authority (§0.5); surface conflicts before acting.
+  Artifacts are written in English. openspec/ has no Chinese mirror; the durable
+  docs under docs/ do, and must be kept in sync when touched.
+
+rules:
+  proposal:
+    - End "Why" with the part of docs/goal.md (or the module goal) this change advances and the task tier (coding.md §6).
+    - State the definition of done and what is explicitly out of scope; the PR links this proposal instead of restating the contract.
+    - A Quick-fix (coding.md §6) does not get a change at all; if you are writing a proposal for one, stop and say so.
+  specs:
+    - The requirement description (text before the first scenario) states one observable behavior in at most 500 characters.
+    - 'Machine-readable contract (TypeScript signatures, types, zod shapes, error tables) goes in a fenced code block under a scenario of that requirement, typically "#### Scenario: Shape". Extra "##" sections are dropped at archive.'
+    - Pin the contract (signatures, types, error behavior, invariants, business intent); leave construction (function bodies, file layout, internal helpers, naming) out (coding.md §4.1).
+    - Type exactness is mandatory and unusual choices carry their intent, so a verifier can tell a contract from a bug (coding.md §3.6).
+    - Error behavior names the AppError code (backend ErrorBody) and status.
+  design:
+    - Record the decisions that are construction-level but costly to re-derive (coding.md §3.7); a later agent should be able to resume from design.md and tasks.md without re-reading all of docs/design.md.
+    - 'Keep a "Pitfalls" list: gotchas, perf traps, edge cases found while planning.'
+  tasks:
+    - 'The final group contains the closing checks from AGENTS.md: npm run lint, npm run build, npm test, and npx openspec validate --all --strict --no-interactive.'
+    - Include a task for public-API doc-comments and critical-section comments consistent with the specs (coding.md §8).
+  notes:
+    - Keep the outcome header current; record escalations, contract reconciliations and their rationale.
+
+operations:
+  apply:
+    guidance:
+      - Interior surprises - decide and proceed, optionally noting them in notes.md. Contract-level, principle-violating, cross-module or irreversible discoveries - stop, update the spec first through the update workflow (escalating per coding.md §1.1), then the code.
+      - On a test/implementation mismatch the first move is never at the artifact level. Decide which of coding.md §5.3 A/B/C applies and apply the §5.4 litmus test before any reconciliation.
+      - Keep tasks.md checkboxes current; it is the resumable progress record.
+      - Run npm run lint, npm run build and npm test before calling the change complete, and report every lint error and warning.
+  archive:
+    guidance:
+      - Archive only when the proposal's definition of done is met; an approved spec is not an implemented feature.
+      - Before archiving set the notes.md outcome header (completed | abandoned | superseded) with a 1-3 line summary.
+      - Update the module changelog, bubbling a one-line summary to the parent changelog when an external interface or behavior changed (coding.md §3.9).
+      - Record cross-episode decisions in the module's decisions.md (append-only, coding.md §3.8).
+      - If durable docs under docs/ were changed in this episode, make sure their zh-CN mirrors are in sync (coding.md §10).
+      - Archived changes are history for humans; do not treat them as standing instructions afterwards.

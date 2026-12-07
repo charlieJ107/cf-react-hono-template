@@ -1,0 +1,24 @@
+name: General request
+description: Suggest a documentation improvement or another non-bug change.
+title: '[Task] '
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please write in English and search existing issues first. No development experience,
+        implementation plan, or acceptance checklist is required. Keep secrets and private
+        user data out of examples and attachments. A maintainer will apply suitable labels.
+  - type: textarea
+    id: request
+    attributes:
+      label: What should be improved?
+      description: Describe the confusing documentation, maintenance need, or other change you want.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context (optional)
+      description: Explain how it affects you and include relevant pages or examples if available.
+    validations:
+      required: false

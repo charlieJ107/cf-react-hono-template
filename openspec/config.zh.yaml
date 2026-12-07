@@ -1,0 +1,62 @@
+# OpenSpec 项目配置的中文版本。OpenSpec 只读取 openspec/config.yaml：要用中文书写变更，
+# 用本文件的内容替换 config.yaml（docs/workflow.md §6）。context 会注入每个产物的生成指令；
+# rules 按产物附加规则。这里只写指针和规则，文档本身才是事实来源，不在此重复。
+schema: zhuoling.space.zh
+
+context: |
+  语言：简体中文（zh-CN）。所有产物都用中文书写；OpenSpec 的结构标题和 SHALL/MUST 关键字保留英文（见下方【语言】）。
+
+  【必读】本仓库遵循 docs/coding.md（SDD 工作约定），以 OpenSpec 作为时间线层的引擎，
+  对应关系见 docs/workflow.md。写任何产物之前，先读 AGENTS.md、docs/coding.md、根目录的
+  长期文档（docs/goal.md、docs/philosophy.md、docs/requirements.md、docs/design.md），以及
+  所改模块的长期文档（docs/<module>/requirements.md、design.md、decisions.md，如有），并用
+  `openspec list --specs` 查看现行契约。没有具体理由时，不读 openspec/changes/archive/。
+
+  【语言】正文用中文。以下结构关键字必须保留英文原样，否则校验会失败或内容被静默丢弃：
+  `## ADDED Requirements` / `## MODIFIED Requirements` / `## REMOVED Requirements` /
+  `## RENAMED Requirements`、`## Purpose`、`### Requirement:`、`#### Scenario:`（必须四个 #）、
+  `**WHEN**` / `**THEN**` / `**AND**`。Requirement 名称和 Scenario 名称用中文。
+
+  【命名】变更名为 `<kind>-<topic>`，kind 取 feature | bugfix | refactor | migration |
+  experiment | hotfix，topic 用英文小写加连字符。能力路径为 `<module>/<capability>`，
+  用英文小写加连字符，<module> 是 docs/design.md §11 模块表中的一行。
+
+  coding.md §1.1（提请决策）、§4（契约精确、实现自由）、§5（按契约验证，不按产物验证）、
+  §6（任务分级）适用于所有工作流。用户拥有最终决定权（§0.5）；有冲突先提出，再行动。
+
+rules:
+  proposal:
+    - '"## Why" 的结尾写明本变更推进 docs/goal.md（或模块 goal）的哪一部分，以及任务级别（coding.md §6）。'
+    - 写明完成标准和明确不做的事；PR 链接本提案，不另写一份契约。
+    - Quick-fix（coding.md §6）不建变更；如果发现正在为 Quick-fix 写提案，停下并说明。
+  specs:
+    - 每条 Requirement 只描述一个可观察的行为。Requirement 标题后、第一个场景前的描述不超过 500 字，并且必须包含 MUST 或 SHALL（例如"系统 MUST 拒绝……"）；只写"必须"会导致 --strict 校验失败。
+    - '机器可读的契约（TypeScript 签名、类型、zod 结构、错误表）放在该 Requirement 某个场景下的代码块中，通常是 "#### Scenario: Shape"。额外的 "##" 小节在归档时会被丢弃。'
+    - 钉住契约（签名、类型、错误行为、不变量、业务意图），不写实现（函数体、文件布局、内部命名）（coding.md §4.1）。
+    - 类型必须精确；不寻常的选择写明意图，让验证者能区分契约与缺陷（coding.md §3.6）。
+    - 错误行为写明 AppError 的 code（后端 ErrorBody）和状态码。
+    - 新能力的 "## Purpose" 用中文写一到两句，不少于 50 个字，说明这个能力管什么；否则归档后主 spec 无法通过 --strict 校验。
+  design:
+    - 记录构造层面、但重新推导代价高的决定（coding.md §3.7），让后来的 Agent 读 design.md 和 tasks.md 就能接着做，不必重读整份 docs/design.md。
+    - 保留「注意事项」小节：容易踩的坑、性能陷阱、在规划中发现的边界情况。
+  tasks:
+    - '最后一组为 AGENTS.md 规定的收尾检查：npm run lint、npm run build、npm test，以及 npx openspec validate --all --strict --no-interactive。'
+    - 包括为公共接口编写与契约一致的文档注释、为关键代码段编写行内注释的任务（coding.md §8）。
+  notes:
+    - 结果标记保持最新；记录提请决策、契约修正及其原因。
+
+operations:
+  apply:
+    guidance:
+      - 实现内部的意外：自行决定并继续，需要时记入 notes.md。契约层面、违反原则、跨模块或不可逆的发现：停下，先通过更新变更修改契约（按 coding.md §1.1 提请决策），然后再改代码。
+      - 测试与实现不一致时，第一步绝不是直接改产物。先判断属于 coding.md §5.3 的 A、B、C 哪一种，并用 §5.4 的判断标准检验，再作任何修正。
+      - 随时勾选 tasks.md 中已完成的任务，它是可以中途接手的进度记录。
+      - 认为变更完成之前，运行 npm run lint、npm run build 和 npm test，并如实报告所有错误和警告。
+  archive:
+    guidance:
+      - 只有在提案的完成标准都已达成时才归档；契约获批不等于功能已实现。
+      - 归档前把 notes.md 的结果标记改为最终结果（已完成 | 已放弃 | 已被替代），并用 1-3 行概述。
+      - 更新受影响模块的 changelog；外部接口或行为变化时，在上级 changelog 中加一行摘要（coding.md §3.9）。
+      - 跨阶段的决定记入相应模块的 decisions.md（只追加，coding.md §3.8）。
+      - 本阶段改过 docs/ 下的长期文档时，确认它们的中英文镜像保持同步（coding.md §10）。
+      - 已归档的变更是写给人看的历史，归档后不再作为持续生效的指令。

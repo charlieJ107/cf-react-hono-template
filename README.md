@@ -1,277 +1,160 @@
-# React + Hono Template for Cloudflare Workers
+# cf-react-hono-template
 
-A full-stack template built with React, Hono, Vite, Better Auth, and shadcn/ui. The same platform-neutral Hono app runs on Cloudflare Workers or a regular Node server, while small platform adapters handle runtime-specific dependencies such as D1 vs Postgres, Workers Assets vs Node static serving, and environment variables.
+A full-stack TypeScript template: a React single-page app and a Hono API in one repository, with
+sign-in, tenants, per-user settings, encrypted secrets and structured logging already in place.
+The same code deploys to two targets:
 
-## Features
+- **Cloudflare Workers with D1** (first-class): one Worker serves the API and the built SPA.
+- **Node + Docker + Postgres**: one container serves the API and the built SPA.
 
-| Feature | Description |
-| --- | --- |
-| Same-origin full stack | One origin serves the React SPA and Hono API, so no CORS setup is needed |
-| Authentication | Better Auth email/password flow with shared runtime config |
-| Shared DTOs | Zod schemas and inferred TypeScript DTOs live in `src/shared/dto` |
-| Database adapters | Cloudflare D1 for Workers, Postgres for Node |
-| UI foundation | shadcn/ui, Tailwind CSS v4, Geist font, Radix UI, Lucide icons |
-| Dual deployment | Cloudflare Workers deployment and Node/Docker deployment scripts |
+It contains no product features. A project starts from it (GitHub's "Use this template"), replaces
+the placeholders listed at the top of [`AGENTS.md`](AGENTS.md), and adds its own features.
 
-## Tech Stack
+## What is in it
 
-- Frontend: React 19, Vite 8, React Router 7, Tailwind CSS 4, shadcn/ui, SWR
-- Backend: Hono 4
-- Auth: Better Auth
-- Database: Cloudflare D1 on Workers, Postgres on Node
-- Shared contracts: Zod DTO schemas under `src/shared/dto`
-- Runtime: Cloudflare Workers with `nodejs_compat`, or Node 24+
+| Area | What you get |
+|---|---|
+| Frontend (`frontend/`) | React 19, Vite 8, Tailwind CSS 4, shadcn (`base-vega` on Base UI), React Router 8 as a library, SWR over a typed Hono RPC client. An app shell with sidebar and user menu, a landing page, Home, Profile and Settings pages. |
+| Backend (`backend/`) | Hono, Kysely, zod, better-auth 1.7, LogTape. A platform-neutral core (`createApp(deps)`) assembled by two runtimes: `src/runtime/cloudflare/` (D1) and `src/runtime/node/` (Postgres). |
+| Sign-in | OIDC through better-auth (a preset provider), optional email and password. Admin, organization, API key and bearer plugins. |
+| Tenancy | Every owned row belongs to a tenant (a better-auth organization) and a user. As shipped, every user joins one default organization. |
+| Settings | A module where a feature declares typed settings with defaults in code; only what a user changed is stored. `GET` / `PATCH /api/settings` and a Settings page. No setting is registered yet. |
+| Secrets | A cipher (AES-256-GCM, keys derived per purpose) for secrets that must be handed back to outside systems, with re-encryption after a key rotation. |
+| Tooling | TypeScript 7, Oxlint (type-aware), Vitest, OpenSpec for spec-driven changes, a CI workflow, a Dockerfile. |
 
-## Project Structure
+## Layout
 
-```txt
-src/
-  client/
-    app/                 React route components
-    components/          App and shadcn/ui components
-    hooks/               Client hooks
-    lib/                 Client-only helpers
-  server/
-    entry.cloudflare.ts  Cloudflare Worker entrypoint
-    entry.node.ts        Node server entrypoint
-    index.ts             Platform-neutral Hono app and API routes
-    me.ts                Auth-protected /api/me sub-app
-    env.ts               App runtime types
-    lib/                 Server-only auth, storage, and data helpers
-    platforms/           Runtime factories for Cloudflare and Node
-  shared/
-    dto/                 Zod schemas and DTO types used by client and server
-migrations/
-  d1/                    Wrangler SQL migrations for Cloudflare D1
-  kysely/postgres/       Kysely TypeScript migrations for Node/Postgres
-better-auth.config.ts    Better Auth CLI schema-generation config
-kysely.config.ts         Postgres Kysely CLI migration config
-wrangler.jsonc           Worker, assets, and D1 configuration
+```text
+frontend/                 React SPA (Vite); vite.config.cloudflare.ts and vite.config.ts (Node, tests)
+backend/
+  src/app.ts              createApp(deps): the platform-neutral API
+  src/{http,config,auth,tenancy,secrets,modules,routes}/   core: Web-standard APIs only
+  src/infra/              drivers and storage: postgres/, d1/, sqlite/
+  src/runtime/cloudflare/ Worker entry (D1)          src/runtime/node/  Node server (Postgres)
+  db/d1/, db/d1-seeds/    D1 migrations and seed     db/migrations/, db/seeds/  Postgres (kysely-ctl)
+  wrangler.jsonc          Worker configuration       .dev.vars.example  Worker variables for development
+docs/                     durable documentation (English, with zh-CN mirrors)
+openspec/                 behaviour contracts (specs/) and one folder per change
+.env.example              variables of the Node runtime and the Postgres CLIs
 ```
 
-## Quick Start
+## Requirements
 
-Install dependencies:
+Node 24 or newer (see `.node-version`) and npm. For the Node target, a Postgres database. For
+deploying to Cloudflare, a Cloudflare account.
 
-```bash
+```sh
 npm install
 ```
 
-Create local environment files from `.env.example`:
+## Quick start: Cloudflare (Workers + D1)
 
-```bash
-cp .env.example .dev.vars
-cp .env.example .env
+Local development needs no Cloudflare account: the database is a local D1 kept under
+`backend/.wrangler/`.
+
+```sh
+cp backend/.dev.vars.example backend/.dev.vars   # then set BETTER_AUTH_SECRET (npx auth secret)
+npm run db:migrate:d1:local                      # apply backend/db/d1/*.sql to the local D1
+npm run db:seed:d1:local                         # create the default organization (once)
+npm run dev                                      # http://localhost:5173, SPA and Worker in one process
 ```
 
-Use `.dev.vars` for Cloudflare local development and `.env` for Node, Docker, and Postgres migration commands. At minimum, set:
+Deploy:
 
-```ini
-BETTER_AUTH_SECRET=your-32-plus-character-random-secret
-BETTER_AUTH_URL=http://localhost:8787
-BETTER_AUTH_ALLOWED_HOSTS=""
+1. Create the database and put its id into `backend/wrangler.jsonc` (`d1_databases[0].database_id`;
+   the shipped value is a placeholder). Rename the Worker and the database there if you like.
+
+   ```sh
+   cd backend && npx wrangler d1 create cf-react-hono-template
+   ```
+
+2. Add the public address of the deployment to `vars` in `backend/wrangler.jsonc` as
+   `BETTER_AUTH_URL` (for example `https://app.example.com`).
+3. Apply the migrations and the seed to the remote database, then deploy:
+
+   ```sh
+   npm run db:migrate:d1:remote
+   npm run db:seed:d1:remote
+   npm run deploy            # Cloudflare build, then wrangler deploy
+   ```
+
+4. Set the secrets (in `backend/`): `npx wrangler secret put BETTER_AUTH_SECRET`, and
+   `ZHUOLING_SPACE_CLIENT_ID`, `ZHUOLING_SPACE_CLIENT_SECRET` and `ADMIN_EMAIL` as needed. The
+   Worker answers errors until `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` are set.
+
+`npm run check` builds and runs `wrangler deploy --dry-run`, which checks the bundle and the
+configuration without uploading. Migrations are never run by a deploy.
+
+## Quick start: Node (Docker + Postgres)
+
+```sh
+cp .env.example .env      # then set DATABASE_URL and BETTER_AUTH_SECRET (npx auth secret)
+npm run db:migrate        # apply backend/db/migrations to the database
+npm run db:seed           # create the default organization (once)
+npm run dev:node          # API on :3000, Vite on :5173 proxying /api; open http://localhost:5173
 ```
 
-Generate a secret with:
+Production image (serves the API and the built SPA on port 3000; it runs no migrations):
 
-```bash
-openssl rand -base64 32
+```sh
+docker build -t cf-react-hono-template .
+docker run --env-file .env -p 3000:3000 cf-react-hono-template
 ```
 
-Create a D1 database and update `wrangler.jsonc`:
+`BETTER_AUTH_URL` must be the address the browser uses: `http://localhost:5173` with either dev
+server, the public origin in production.
 
-```bash
-npx wrangler d1 create cf-react-hono-template
-```
+## Sign-in
 
-Set the returned `database_id` in `wrangler.jsonc`.
+- **OIDC (preset).** The template is wired to the OIDC provider `auth.zhuoling.space` through
+  better-auth's generic OAuth plugin. Set `ZHUOLING_SPACE_CLIENT_ID` and
+  `ZHUOLING_SPACE_CLIENT_SECRET`; the redirect URI to register is
+  `<BETTER_AUTH_URL>/api/auth/callback/zhuoling.space`. To use another provider, change the
+  `genericOAuth` entry in `backend/src/auth/options.ts` and
+  `frontend/src/features/auth/auth-client.ts`.
+- **Email and password (optional, off as shipped).** Set `emailAndPassword` to `true` in both
+  `backend/src/auth/deployment.ts` and `frontend/src/features/auth/deployment.ts`. The landing page
+  then shows a sign-in and sign-up form; no schema change is needed. This is the quickest way to
+  try the template without an OIDC client. Sign-up does not verify the email address, so read the
+  note on `ADMIN_EMAIL` in `AGENTS.md` before turning it on in production.
+- **The first administrator.** Set `ADMIN_EMAIL`; the account with that email gets the `admin` role.
+- **Tenants.** Every user joins the organization `default`, which the seed creates. Without the
+  seed, sign-in works and every API call answers 403 `NO_TENANT`. Other choices (personal
+  organizations, no admission) are one value in `backend/src/auth/deployment.ts`.
 
-Apply the D1 migrations:
+## Commands
 
-```bash
-npm run db:migrate:d1:local
-```
+| Task | Command |
+|---|---|
+| Cloudflare dev server / Node dev servers | `npm run dev` / `npm run dev:node` |
+| Cloudflare build / Node build | `npm run build` / `npm run build:node` |
+| Cloudflare build and dry-run deploy / deploy | `npm run check` / `npm run deploy` |
+| Lint / tests | `npm run lint` / `npm test` |
+| D1 migrations and seed | `npm run db:migrate:d1:local` (`:remote`), `npm run db:seed:d1:local` (`:remote`) |
+| Postgres migrations and seed | `npm run db:migrate`, `npm run db:seed` |
+| OpenSpec validation | `npx openspec validate --all --strict --no-interactive` |
 
-The initial D1 migration includes the Better Auth tables.
+## Two databases
 
-Start local development:
+Every table exists in both migration sets, and every storage has a Postgres and a SQLite
+implementation that pass the same contract tests. D1 has no interactive transactions, so a few
+guarantees are deliberately weaker there (for example, a settings patch that spans several
+namespaces is atomic on Postgres and not on D1). The differences are listed in
+[`docs/design.md`](docs/design.md) and in `AGENTS.md`. A project that needs only one target can
+delete the other.
 
-```bash
-npm run dev
-```
+## Documentation
 
-Open the URL printed by Vite/Wrangler. With the default Cloudflare dev setup this is usually `http://localhost:8787`.
-
-## Routes
-
-- `/` - public landing page
-- `/sign-up` - create an account
-- `/sign-in` - sign in
-- `/dashboard` - protected dashboard
-- `/messages` - protected page that calls `/api/messages`
-
-## API
-
-- `GET /api/health` - health check
-- `GET /api/messages` - example response validated with `@shared/dto/messages`
-- `GET /api/me` - current authenticated user, or 401
-- `GET|POST /api/auth/*` - Better Auth endpoints
-
-## Shared DTO Pattern
-
-Shared request and response contracts belong in `src/shared/dto`. Each file should export:
-
-- Zod schemas for runtime validation.
-- `z.infer` DTO types for client and server TypeScript use.
-
-For example, `src/shared/dto/messages.ts` defines the `/api/messages` response schema. The server parses the response before returning it, and the client parses the JSON after fetching it. This keeps API contracts visible without duplicating types.
-
-## Database Migrations
-
-This template intentionally keeps D1 and Postgres migrations separate.
-
-- D1 migrations live in `migrations/d1` as plain SQL files and are applied by Wrangler.
-- Postgres migrations live in `migrations/kysely/postgres` as Kysely TypeScript files and are applied by `kysely-ctl`.
-
-The split is deliberate. D1 is reached through a Cloudflare Worker binding, the D1 REST API, or Wrangler. Kysely can query D1 from inside a Worker when given `env.DB`, but it cannot directly connect to a remote D1 database from a normal Node migration process in the same way it connects to Postgres. Keeping D1 migrations in Wrangler-compatible SQL avoids exposing a migration HTTP endpoint and keeps Cloudflare deployments aligned with the native D1 tooling.
-
-When a schema change affects both runtimes, add two migrations with matching version numbers and names:
-
-```txt
-migrations/
-  d1/
-    0002_add_widgets.sql
-  kysely/
-    postgres/
-      0002_add_widgets.ts
-```
-
-Use D1 migrations for Cloudflare:
-
-```bash
-npm run db:migrate:d1:local
-npm run db:migrate:d1:remote
-```
-
-Use Kysely CLI migrations for Postgres:
-
-```bash
-npm run db:migrate:postgres:latest
-npm run db:migrate:postgres:status
-```
-
-`npm run auth:generate` uses `npx auth@latest` to generate a temporary Better Auth schema SQL file. Treat it as a helper for refreshing or comparing the Better Auth baseline; committed database migrations remain the source of truth.
-
-## Deployment Targets
-
-### Cloudflare Workers
-
-```bash
-npm run build:cf
-npm run deploy:cf
-```
-
-Cloudflare uses:
-
-- `src/server/entry.cloudflare.ts`
-- `vite.config.ts`
-- `wrangler.jsonc`
-
-Workers Assets serve the SPA with `not_found_handling: "single-page-application"`. Requests matching `/api/*` run through the Worker first.
-
-Production Worker secrets:
-
-```txt
-BETTER_AUTH_SECRET
-BETTER_AUTH_URL
-BETTER_AUTH_ALLOWED_HOSTS
-```
-
-### Node
-
-```bash
-npm run build:node
-npm run start:node
-```
-
-Node emits:
-
-```txt
-dist/node/entry.node.js
-dist/client/
-```
-
-Node runtime variables:
-
-```txt
-DATABASE_URL
-BETTER_AUTH_SECRET
-BETTER_AUTH_URL
-BETTER_AUTH_ALLOWED_HOSTS
-PORT
-```
-
-`PORT` is optional and defaults to `3000`.
-
-Docker:
-
-```bash
-npm run docker:build
-npm run docker:run
-```
-
-Before starting the Node target against a fresh Postgres database, run:
-
-```bash
-npm run db:migrate:postgres:latest
-```
-
-## Scripts
-
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Local Cloudflare/Vite development |
-| `npm run build` | Default Cloudflare build |
-| `npm run build:cf` | Type-check and build for Cloudflare Workers |
-| `npm run build:node` | Build client and Node server output |
-| `npm run start:node` | Run the built Node server |
-| `npm run deploy:cf` | Build and deploy to Cloudflare Workers |
-| `npm run auth:generate` | Generate temporary Better Auth schema SQL with `npx auth@latest` |
-| `npm run db:migrate:d1:local` | Apply D1 SQL migrations to local Wrangler D1 |
-| `npm run db:migrate:d1:remote` | Apply D1 SQL migrations to remote Cloudflare D1 |
-| `npm run db:migrate:postgres:latest` | Apply all pending Postgres Kysely migrations |
-| `npm run db:migrate:postgres:up` | Apply one pending Postgres Kysely migration |
-| `npm run db:migrate:postgres:down` | Roll back one Postgres Kysely migration |
-| `npm run db:migrate:postgres:status` | List Postgres Kysely migration status |
-| `npm run cf-typegen` | Generate Worker binding types |
-| `npm run check` | Type-check, build, and run a Wrangler dry-run deploy |
-| `npm run lint` | Run ESLint |
-
-## Extending
-
-- Add shared DTOs under `src/shared/dto` when client and server both need a contract.
-- Add API sub-apps under `src/server` and mount them from `src/server/index.ts`.
-- Add D1 migrations under `migrations/d1` and matching Postgres migrations under `migrations/kysely/postgres` when a schema change affects both targets.
-- Extend auth in `src/server/lib/auth.ts` and keep `better-auth.config.ts` using the same shared options.
-
-### Object Storage
-
-`AppRuntime` includes a `blob` field backed by `UnsupportedObjectStorage` by default. This is an intentional extension point for projects that need file uploads or generated assets.
-
-- On Cloudflare, replace it with an R2-backed implementation in `src/server/platforms/cloudflare.ts`.
-- On Node, replace it with an S3-compatible implementation in `src/server/platforms/node.ts`.
-- If a project does not need object storage, the `blob` field and `src/server/lib/blob.ts` can be removed.
-
-### Renaming The Template
-
-The template keeps names explicit instead of hiding them behind a generator. After cloning, replace `cf-react-hono-template` in:
-
-- `package.json` package name and Docker image scripts.
-- `wrangler.jsonc` Worker name and D1 database name.
-- `README.md` examples.
-- `index.html` page title.
-
-Then create a new D1 database with the chosen name and set the returned `database_id` in `wrangler.jsonc`.
+- [`AGENTS.md`](AGENTS.md) (Chinese): the conventions agents and contributors follow, the
+  checklist for starting a project from the template, and what is not done yet.
+- [`docs/README.md`](docs/README.md): the documentation index. Start with
+  [`docs/design.md`](docs/design.md) (architecture) and
+  [`docs/backend/runbook.md`](docs/backend/runbook.md) (migrations, seeds, auth schema changes).
+- [`docs/coding.md`](docs/coding.md) and [`docs/workflow.md`](docs/workflow.md): the spec-driven
+  working agreement and how it runs on OpenSpec here.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): branches, commits, pull requests and required checks.
+- [`openspec/specs/`](openspec/specs/): the behaviour contracts of tenancy, secrets, settings and
+  logging.
 
 ## License
 
