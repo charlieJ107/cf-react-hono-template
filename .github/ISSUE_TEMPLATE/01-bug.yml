@@ -36,7 +36,7 @@ body:
     attributes:
       label: Additional context (optional)
       description: >-
-        Include the affected feature, selected model, browser/device, approximate time,
+        Include the affected feature, browser/device, approximate time,
         or redacted error messages when useful. You do not need to know the software version.
     validations:
       required: false

@@ -28,7 +28,7 @@ export const navGroups: NavGroup[] = [
   },
 ];
 
-/** Entries shown in the user menu (e.g. Settings, Billing) instead of the sidebar. */
+/** Entries shown in the user menu (e.g. Settings) instead of the sidebar. */
 export const userMenuItems: NavItem[] = [
   { title: "Profile", to: "/me", icon: UserIcon },
   { title: "Settings", to: "/settings", icon: SettingsIcon },

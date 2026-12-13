@@ -113,8 +113,8 @@ server, the public origin in production.
 - **Email and password (optional, off as shipped).** Set `emailAndPassword` to `true` in both
   `backend/src/auth/deployment.ts` and `frontend/src/features/auth/deployment.ts`. The landing page
   then shows a sign-in and sign-up form; no schema change is needed. This is the quickest way to
-  try the template without an OIDC client. Sign-up does not verify the email address, so read the
-  note on `ADMIN_EMAIL` in `AGENTS.md` before turning it on in production.
+  try the template without an OIDC client. Sign-up does not verify the email address, so with it on
+  `ADMIN_EMAIL` promotes only a verified account (see the note in `AGENTS.md`).
 - **The first administrator.** Set `ADMIN_EMAIL`; the account with that email gets the `admin` role.
 - **Tenants.** Every user has a personal space and acts in it unless the session has an active
   organization; users can create organizations and invite others (there is no organization page

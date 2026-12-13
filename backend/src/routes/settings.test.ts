@@ -7,7 +7,7 @@ import { settingsDefinitions } from "../settings-registry.js";
 /**
  * /api/settings over the app's registry and an in-memory repository (settings/http-api), naming no
  * namespace: what holds whatever features are registered. Each feature tests its own namespace
- * (chat-settings.test.ts).
+ * in a test of its own.
  */
 function setup(user: string | null = "u") {
   const { repository, settings } = testSettings();

@@ -13,9 +13,9 @@ import { AppError } from "./errors.js";
  * `text`, and every string inside `jsonb`, cannot hold either, and request fields are text by
  * contract, so such a value is rejected rather than repaired: 400 INVALID_REQUEST, message
  * `Request validation failed`, with one issue whose path names the first such string. This covers
- * every route, current and future (message text, title, search query, feedback note, file name, …),
+ * every route, current and future (any free text a client sends),
  * and never reaches a repository. Replacing the characters instead would store something the
- * client did not send without telling it; the browser composer replaces them before sending.
+ * client did not send without telling it; a client that wants them replaced does so before sending.
  */
 export const validate = <Target extends keyof ValidationTargets, Schema extends ZodType>(
   target: Target,

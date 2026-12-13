@@ -7,7 +7,7 @@ import { api, request } from "@/api/client";
  * Data access of the settings (settings/http-api, settings/console). One SWR key for every place
  * that shows or changes a setting, so a change made in one shows in the others without a reload
  * (settings/console "Every view of a setting shows the same value"). Features select from it:
- * `useSettings().data?.settings.chat`.
+ * `useSettings().data?.settings.<namespace>`.
  */
 export const SETTINGS_KEY = "/api/settings";
 

@@ -87,9 +87,9 @@ npx openspec validate --all --strict --no-interactive
 ## 契约、数据与文档
 
 - 遵循 AGENTS.md 的核心层／运行时边界，以及 API 错误与 RPC 约定。
-- 说明对已存消息、模型 id／路由、文件引用、工具、认证或公共 API 行为的改动。
+- 说明对已存数据、租户、认证、设置或公共 API 行为的改动。
 - 不修改已经执行的迁移。新增迁移并说明兼容性及恢复影响。生产迁移由人手动运行。
-- 新增配置时，用占位值更新 `.env.example`，绝不提交密钥。
+- 新增配置时，用占位值更新 `.env.example` 和 `backend/.dev.vars.example`，绝不提交密钥。
 - 保持长期文档反映现状，为有一定分量的任务保留 OpenSpec 变更（提案、增量规格、设计、任务、记录）。PR 链接这些文档，不另维护第二份契约。已完成的变更用 `/opsx:archive` 归档（`openspec/changes/archive/`），它会把增量合并进 `openspec/specs/`。规格已批准不等于功能已实现，不归档未完成工作。
 - 保留历史日期和决定。文档批准及语言冲突遵循 `docs/coding.md`，不悄悄改写任一语言版本。
 

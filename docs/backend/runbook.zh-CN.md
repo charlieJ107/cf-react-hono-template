@@ -121,7 +121,7 @@ kysely-ctl 会对迁移目录里每个非 TypeScript 文件发出警告，所以
    ```
 
 2. 生成差异：`npm run auth:generate:d1`。它写出 `db/_generated.d1.sql`，或回答 “Your schema is already up to date”（那就没有要加的东西）。
-3. 把输出移成下一个编号的迁移 `db/d1/<number>_auth_<what>.sql`，加一行注释说明它是生成的、已冻结（参照 `0001_auth_baseline.sql`）。不要手改 SQL，也不要把 `_generated.sql` 留在 `db/d1/` 里：`wrangler` 就是在这个目录里找迁移的。
+3. 把输出移成下一个编号的迁移 `db/d1/<number>_auth_<what>.sql`，加一行注释说明它是生成的、已冻结（参照 `0001_auth_baseline.sql`）。不要手改 SQL，也不要把生成的文件留在 `db/d1/` 里：`wrangler` 就是在这个目录里找迁移的。
 4. 删掉 `.auth-schema.sqlite`，用 `npm run db:migrate:d1:local`（仓库根目录）执行，再运行 `npm test`：SQLite 测试会跑在新的 schema 上。
 
 之后重复第 1–2 步，必须得到 “Your schema is already up to date.”
@@ -143,7 +143,7 @@ kysely-ctl 会对迁移目录里每个非 TypeScript 文件发出警告，所以
 
 ## 第一个管理员
 
-新部署没有管理员。在第一次登录之前把 `ADMIN_EMAIL` 设成第一个管理员的邮箱（写在 `.env` 里，或设为 Worker 的变量）：用这个邮箱创建的账号得到 `admin` 角色。已经存在的账号在下次登录时被提升；它的会话 cookie 把用户缓存五分钟，角色还没到时重新登录一次。用 OIDC 登录时，邮箱是提供商断言的那个。打开了邮箱密码登录时，注册不验证邮箱，所以要赶在别人之前自己把这个账号建好。去掉这个变量不会收回角色；之后的管理员由已有管理员通过 Better Auth 的 admin API 设置。
+新部署没有管理员。在第一次登录之前把 `ADMIN_EMAIL` 设成第一个管理员的邮箱（写在 `.env` 里，或设为 Worker 的变量）：用这个邮箱创建的账号得到 `admin` 角色。已经存在的账号在下次登录时被提升；它的会话 cookie 把用户缓存五分钟，角色还没到时重新登录一次。用 OIDC 登录时，邮箱是提供商断言的那个。打开了邮箱密码登录时，任何人都能用这个邮箱注册，所以只提升邮箱已验证的账号：用 OIDC 登录，或先加上邮箱验证；模板的密码注册不验证邮箱，不会被提升。去掉这个变量不会收回角色；之后的管理员由已有管理员通过 Better Auth 的 admin API 设置。
 
 ## 从请求 id 追查故障
 

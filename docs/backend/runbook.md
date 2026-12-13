@@ -165,7 +165,7 @@ file must first hold the current D1 schema.
    answers "Your schema is already up to date" (then there is nothing to add).
 3. Move the output to the next numbered migration, `db/d1/<number>_auth_<what>.sql`, with a
    comment line saying it is generated and frozen (see `0001_auth_baseline.sql`). Do not edit the
-   SQL by hand, and do not leave `_generated.sql` in `db/d1/`: that folder is where `wrangler`
+   SQL by hand, and do not leave a generated file in `db/d1/`: that folder is where `wrangler`
    looks for migrations.
 4. Delete `.auth-schema.sqlite`, apply with `npm run db:migrate:d1:local` (repo root), and run
    `npm test`: the SQLite tests run on the new schema.
@@ -200,8 +200,9 @@ before the first sign-in (in `.env`, or as a Worker variable): the account creat
 email gets the role `admin`. An account that already exists is promoted at its next sign-in; its
 session cookie caches the user for five minutes, so sign out and in again if the role has not
 arrived. With OIDC sign-in the email is the one the provider asserts. With email and password
-sign-in switched on, sign-up does not verify the address, so create that account yourself before
-anyone else can. Removing the variable does not take the role back; later admins are set by an
+sign-in switched on, anyone could sign up with that address, so only an account whose email is
+verified is promoted: sign in with OIDC, or add email verification first; a password sign-up of
+the template is not verified and is not promoted. Removing the variable does not take the role back; later admins are set by an
 admin through Better Auth's admin API.
 
 ## Following a failure from a request id

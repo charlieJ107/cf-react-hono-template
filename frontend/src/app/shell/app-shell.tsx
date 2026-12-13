@@ -8,7 +8,7 @@ import { PageHeaderSlot } from "./page-header-slot";
 /**
  * Signed-in chrome: collapsible sidebar, a fixed top bar (pages fill its slot with PageHeader)
  * and, below a divider, the page in a scroll area of the remaining height. A page that manages
- * its own scrolling (chat, chat list) fills that height with `min-h-0 flex-1`, so the outer
+ * its own scrolling (a list with its own scroll area) fills that height with `min-h-0 flex-1`, so the outer
  * area never scrolls for it.
  */
 export function AppShell() {

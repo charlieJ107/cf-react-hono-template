@@ -77,7 +77,8 @@ export type StoredOverrides = Record<string, Record<string, unknown>>;
 export type NamespaceChange = { namespace: string; set: Record<string, unknown>; reset: string[] };
 
 /**
- * Storage of overrides (infra/postgres/settings.ts on Node; an in-memory one in tests). One row per
+ * Storage of overrides (infra/postgres/settings.ts on Node, infra/sqlite/settings.ts on
+ * Cloudflare D1; an in-memory one in tests). One row per
  * (scope, tenant, subject, namespace) holding only the overridden members. Rows are soft-deleted like every
  * table; nothing here deletes one, and a soft-deleted row reads as absent.
  */
@@ -115,10 +116,10 @@ export interface Settings<R extends readonly SettingsDefinition[]> {
 /**
  * The schema of a patch over the registry: strict at every level, each member its own type made
  * nullable and optional. Built from each member's inner type, not by `.partial()` on the
- * definition's object, which would apply the defaults to absent members (design Pitfalls).
- * With `nonEmpty`, a body that names no member at all (`{}`, `{ chat: {} }`) is refused too.
+ * definition's object, which would apply the defaults to absent members.
+ * With `nonEmpty`, a body that names no member at all (`{}`, `{ notifications: {} }`) is refused too.
  * The cast states the type zod cannot infer from a generated shape, so that Hono RPC keeps the
- * per-namespace types (design Pitfalls).
+ * per-namespace types (docs/settings/design.md §5).
  */
 export function patchSchema<R extends readonly SettingsDefinition[]>(definitions: R, options: { nonEmpty?: boolean } = {}) {
   const namespaces: Record<string, z.ZodType> = {};

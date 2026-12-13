@@ -25,8 +25,8 @@ const isPlainObject = (value: object): value is Record<string, unknown> => {
 };
 
 /**
- * The stored form of a JSON-like value (chat/messages "Stored messages hold only characters
- * Postgres text can hold"; tools/execution; chat/context): every U+0000 and every unpaired
+ * The stored form of a JSON-like value, for anything a project stores as Postgres `text` or
+ * `jsonb`, which cannot hold U+0000: every U+0000 and every unpaired
  * surrogate, in every string value and every object key, is U+FFFD, and nothing else changes.
  *
  * Arrays and plain objects are walked; every other value (numbers, booleans, null, `Uint8Array`,
@@ -36,7 +36,7 @@ const isPlainObject = (value: object): value is Record<string, unknown> => {
  * changed value shares every unchanged subtree with its input. One code unit is replaced by one
  * code unit, but U+FFFD takes three UTF-8 bytes where U+0000 took one; callers that bound a size
  * measure after this call. The projection is not reversible: the original is kept where it was
- * produced (the Run), and when two keys of one object map to the same replaced key, the later wins.
+ * produced, and when two keys of one object map to the same replaced key, the later wins.
  */
 export function storable<T>(value: T): T {
   return walk(value) as T;

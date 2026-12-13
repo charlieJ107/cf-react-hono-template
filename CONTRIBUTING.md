@@ -150,11 +150,11 @@ validation appropriate to the change and describe any remaining production check
 ## Contracts, data, and documentation
 
 - Follow the core/runtime boundary and API error/RPC conventions in AGENTS.md.
-- Explain changes to stored messages, model ids/routes, file references, tools, auth,
-  or public API behavior.
+- Explain changes to stored data, tenancy, auth, settings, or public API behavior.
 - Never edit an applied migration. Add a new migration and describe its compatibility
   and recovery implications. Production migrations are run manually by a person.
-- Update `.env.example` with placeholders when adding configuration; never commit keys.
+- Update `.env.example` and `backend/.dev.vars.example` with placeholders when adding
+  configuration; never commit keys.
 - Keep durable documents current, and retain the OpenSpec change (proposal, delta
   specs, design, tasks, notes) for substantive tasks. PRs link these documents rather
   than maintaining a second contract. Archive completed changes with `/opsx:archive`

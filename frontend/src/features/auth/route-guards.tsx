@@ -43,7 +43,7 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-/** A full navigation to a backend path (such as the MCP OAuth callback), which the router cannot reach. */
+/** A full navigation to a backend path (such as an OAuth callback served by the API), which the router cannot reach. */
 function Leave({ to }: { to: string }) {
   useEffect(() => { window.location.replace(to); }, [to]);
   return null;

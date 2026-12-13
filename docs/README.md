@@ -60,8 +60,8 @@ its folder above; its contract is in `openspec/specs/` (`tenancy`, `secrets`, `s
 ## Language
 
 Project docs are English by default (`coding.md` §10). Each English project document
-has a Simplified Chinese mirror beside it named `*.zh-CN.md`, including the frontend
-README and the root contribution guide. Start at
+has a Simplified Chinese mirror beside it named `*.zh-CN.md`, including the root
+contribution guide. Start at
 the [Chinese documentation index](README.zh-CN.md). Keep both versions in sync when
 editing. English is the source of truth; resolve disagreements as
 `coding.md` §10 requires.

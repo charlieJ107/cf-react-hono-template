@@ -20,9 +20,9 @@ function primitive(value: unknown): value is string | number | boolean {
 /**
  * Reduce a caught value before it reaches a log record.
  *
- * Log formatters copy every own enumerable field of an Error, and AI SDK errors (for
- * example APICallError) own `requestBodyValues`, `responseBody` and `responseHeaders`:
- * prompts, model output and echoed headers. Only name, message, stack, primitive status
+ * Log formatters copy every own enumerable field of an Error, and errors of HTTP client
+ * libraries often own the request body, the response body and the headers they sent or
+ * received (for example the AI SDK's APICallError). Only name, message, stack, primitive status
  * fields and the cause chain (reduced the same way) survive. Non-Error objects keep
  * nothing but their type, since their shape is unknown.
  */

@@ -34,8 +34,8 @@
     {
       // The direction rule (docs/removing-a-feature.md): a module
       // imports only the modules it is built on, so deleting a feature never breaks a module below it, and
-      // no module imports modules/chat, the harness built on all of them. Chat, routes/, app.ts and
-      // runtime/ have no list: they name every feature. Each module has an override below with its
+      // no module imports modules/chat, the name kept for a harness a project builds on all of them (the
+      // template has none). Such a harness, routes/, app.ts and runtime/ have no list: they name every feature. Each module has an override below with its
       // allow-list of sibling modules; this one covers a module that has none yet.
       // Every override replaces the rule for its files, so each repeats the core-layer patterns and the
       // chat pattern. In oxlint (1.88) a negated entry that matches an import lets it through every
@@ -60,14 +60,14 @@
       }
     },
     {
-      // modules/messages is built on models.
+      // modules/messages is built on no other module.
       "files": ["backend/src/modules/messages/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
-              { "group": ["../[!.]*/**", "../../modules/**", "!../models/**"], "message": "modules/messages imports, of the other modules, only models: the modules it is built on. To add one, edit this list in .oxlintrc.json and say why in the change that adds it." },
+              { "group": ["../[!.]*/**", "../../modules/**"], "message": "modules/messages imports no other module: it is built on none. To add one, edit this list in .oxlintrc.json and say why in the change that adds it." },
               { "group": ["**/infra/**", "**/runtime/**"], "message": "Core code must not import infra/ or runtime/; inject dependencies instead." },
               { "group": ["node:*", "node:*/**"], "message": "Core code must stay platform-neutral; use Web-standard APIs." },
               { "group": ["**/chat/**"], "message": "No module imports modules/chat: chat is the harness built on the modules, never below one." },
@@ -98,7 +98,7 @@
     {
       // A file in a nested folder of a module (modules/x/sub/): the lists above are written for files directly
       // in a module, where "../y" is a sibling module; one folder deeper it is "../../y". No module has
-      // such a folder today apart from tools/<tool>/, whose overrides follow. A nested folder imports no
+      // such a folder today. A nested folder imports no
       // sibling module until it gets an override of its own with its module's list.
       "files": ["backend/src/modules/*/*/**"],
       "rules": {

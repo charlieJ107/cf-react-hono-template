@@ -57,8 +57,8 @@ export function createAuthOptions(
       // Serve getSession from a signed cookie for up to 5 minutes before hitting the session table.
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
-    // ADMIN_EMAIL: the first admin of a deployment has nobody to promote them. The email is the one the
-    // OIDC provider asserts (password sign-up is off), so only that provider's account for it qualifies.
+    // ADMIN_EMAIL: the first admin of a deployment has nobody to promote them. With password sign-up
+    // off the email is the one the OIDC provider asserts; with it on, only a verified email qualifies.
     // The session hook exists whether or not ADMIN_EMAIL is set: it also admits the user to a tenant.
     databaseHooks: {
       user: {

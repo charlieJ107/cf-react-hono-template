@@ -63,7 +63,7 @@
 - 配置是 `process.env`（开发时来自根目录的 `.env`）。
 - 数据库是经 `pg` 连接池访问的 Postgres（`infra/postgres/db.ts`）。
 - 设置了 `STATIC_ROOT` 时，它从同一个源提供构建好的 SPA，并回退到 `index.html`；`Dockerfile` 构建的单一镜像就是这样做的。
-- `NODE_ENV=production` 时日志是 JSON 行，否则是可读的单行。
+- `NODE_ENV=production` 时日志是 JSON 行，否则每条记录一行可读文本，属性缩进列在下面。
 - 收到 SIGTERM 或 SIGINT 时先关 HTTP 服务器，再关连接池。
 - 开发时 Vite（`frontend/vite.config.ts`）在 5173 端口提供 SPA，并把 `/api` 代理到 3000 端口上的这个进程。
 
@@ -181,7 +181,7 @@ Better Auth 是用户、会话、组织和成员关系的唯一存储。它的�
 ```
 
 - **能力模块**（`modules/<name>`）不认识任何功能。它暴露一个接口，声明自己需要的存储接口，并且是自己的表的唯一写入者。
-- 一项功能之下的东西不引用它。`app.ts`、两个运行时文件、`settings-registry.ts`、测试依赖，以及前端的 `nav.ts`、`router.tsx` 和 `settings-sections.ts` 是**组合点**：只有这些地方点名每项功能，每项一行。
+- 一项功能之下的东西不引用它。`app.ts`、两个运行时文件、`settings-registry.ts`、测试依赖、前端的 `nav.ts`、`router.tsx` 和 `settings-sections.ts`，以及模块在 `.oxlintrc.json` 里的 override 是**组合点**：只有这些地方点名每项功能，每项一行。
 - 因此移除一项功能就是删掉它的文件和它的那些行（[removing-a-feature.md](removing-a-feature.zh-CN.md)）。
 
 ### 12.2 接口需要第二个实现

@@ -1,8 +1,8 @@
 /**
  * A `returnTo` that may be followed: a path on this origin, starting with exactly one `/` (not
  * `//host`, which browsers read as another origin), without a backslash or control characters;
- * anything else is dropped. The OAuth callback of MCP servers sends a signed-out user to
- * `/?returnTo=<encoded /api/mcp/oauth/callback?…>` (mcp/authorization).
+ * anything else is dropped. A backend route that needs a signed-in user (an OAuth callback, for
+ * example) sends a signed-out one to `/?returnTo=<encoded /api/…>`.
  */
 export function safeReturnTo(value: string | null | undefined): string | undefined {
   // The same rule as better-auth's check of a relative callbackURL, which receives this value when signing in.

@@ -1,7 +1,7 @@
 # Node deployment: one image serving the API and the built SPA from the same origin.
 # Build context is the repo root (both workspaces are needed). Runtime configuration
 # comes from environment variables (e.g. `docker run --env-file .env`); database
-# migrations are run by the deploy pipeline, not by this image.
+# migrations are run by a person before the new version starts (docs/backend/runbook.md), not by this image.
 
 FROM node:24-slim AS build
 WORKDIR /app

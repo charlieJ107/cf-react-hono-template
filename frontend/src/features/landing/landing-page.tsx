@@ -8,7 +8,7 @@ import { emailAndPassword, PasswordForm, type ReturnToState, safeReturnTo, signI
 
 /** Public entry point. Rendered under GuestOnly, so visitors here are always signed out. */
 export function LandingPage() {
-  // A protected page passes its path in router state; a backend redirect (the MCP OAuth callback)
+  // A protected page passes its path in router state; a backend redirect (an OAuth callback of the API)
   // can only pass it as `?returnTo=`. After sign-in the auth server redirects the browser there.
   const [search] = useSearchParams();
   const returnTo = (useLocation().state as ReturnToState)?.returnTo ?? safeReturnTo(search.get("returnTo"));

@@ -36,7 +36,7 @@ rules:
     - Record the decisions that are construction-level but costly to re-derive (coding.md §3.7); a later agent should be able to resume from design.md and tasks.md without re-reading all of docs/design.md.
     - 'Keep a "Pitfalls" list: gotchas, perf traps, edge cases found while planning.'
   tasks:
-    - 'The final group contains the closing checks from AGENTS.md: npm run lint, npm run build, npm test, and npx openspec validate --all --strict --no-interactive.'
+    - 'The final group contains the closing checks from AGENTS.md: npm run lint, npm run check, npm run build:node, npm test, and npx openspec validate --all --strict --no-interactive.'
     - Include a task for public-API doc-comments and critical-section comments consistent with the specs (coding.md §8).
   notes:
     - Keep the outcome header current; record escalations, contract reconciliations and their rationale.
@@ -47,7 +47,7 @@ operations:
       - Interior surprises - decide and proceed, optionally noting them in notes.md. Contract-level, principle-violating, cross-module or irreversible discoveries - stop, update the spec first through the update workflow (escalating per coding.md §1.1), then the code.
       - On a test/implementation mismatch the first move is never at the artifact level. Decide which of coding.md §5.3 A/B/C applies and apply the §5.4 litmus test before any reconciliation.
       - Keep tasks.md checkboxes current; it is the resumable progress record.
-      - Run npm run lint, npm run build and npm test before calling the change complete, and report every lint error and warning.
+      - Run npm run lint, npm run check, npm run build:node and npm test before calling the change complete, and report every lint error and warning.
   archive:
     guidance:
       - Archive only when the proposal's definition of done is met; an approved spec is not an implemented feature.

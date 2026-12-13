@@ -40,7 +40,7 @@ rules:
     - 记录构造层面、但重新推导代价高的决定（coding.md §3.7），让后来的 Agent 读 design.md 和 tasks.md 就能接着做，不必重读整份 docs/design.md。
     - 保留「注意事项」小节：容易踩的坑、性能陷阱、在规划中发现的边界情况。
   tasks:
-    - '最后一组为 AGENTS.md 规定的收尾检查：npm run lint、npm run build、npm test，以及 npx openspec validate --all --strict --no-interactive。'
+    - '最后一组为 AGENTS.md 规定的收尾检查：npm run lint、npm run check、npm run build:node、npm test，以及 npx openspec validate --all --strict --no-interactive。'
     - 包括为公共接口编写与契约一致的文档注释、为关键代码段编写行内注释的任务（coding.md §8）。
   notes:
     - 结果标记保持最新；记录提请决策、契约修正及其原因。
@@ -51,7 +51,7 @@ operations:
       - 实现内部的意外：自行决定并继续，需要时记入 notes.md。契约层面、违反原则、跨模块或不可逆的发现：停下，先通过更新变更修改契约（按 coding.md §1.1 提请决策），然后再改代码。
       - 测试与实现不一致时，第一步绝不是直接改产物。先判断属于 coding.md §5.3 的 A、B、C 哪一种，并用 §5.4 的判断标准检验，再作任何修正。
       - 随时勾选 tasks.md 中已完成的任务，它是可以中途接手的进度记录。
-      - 认为变更完成之前，运行 npm run lint、npm run build 和 npm test，并如实报告所有错误和警告。
+      - 认为变更完成之前，运行 npm run lint、npm run check、npm run build:node 和 npm test，并如实报告所有错误和警告。
   archive:
     guidance:
       - 只有在提案的完成标准都已达成时才归档；契约获批不等于功能已实现。

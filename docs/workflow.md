@@ -64,7 +64,7 @@ guidance in `openspec/config.yaml`):
 ## 5. Checks
 
 `npx openspec validate --all --strict --no-interactive` must pass alongside
-`npm run lint`, `npm run build` and `npm test`; CI runs all four. `openspec status
+`npm run lint`, `npm run check`, `npm run build:node` and `npm test`; CI runs all five. `openspec status
 --change <name>` shows which artifacts exist. Archived changes are checked for fully
 ticked tasks.
 

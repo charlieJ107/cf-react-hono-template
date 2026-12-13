@@ -2,7 +2,7 @@
 Write in English. Follow CONTRIBUTING.md.
 Code/executable configuration: link an issue and open a Draft PR before implementation.
 Documentation-only changes may use the lightweight path without a dedicated issue or PR.
-Base work on main and target main.
+Base work on master and target master.
 Branch: <type>/<issue-number>-<slug>, or docs/<slug> without an issue.
 PR title prefixes: [Feat], [Fix], [Hotfix], [Docs], [Refactor], [Perf], [Test], [CI], [Build], [Chore].
 Commit prefixes are lowercase: [feat], [fix], [docs], etc. Templates do not enforce titles.
@@ -40,8 +40,10 @@ run migrations or deploy. There is no established deployment or branch-preview p
 
 - Full head SHA validated:
 - `npm run lint` result, including every error and warning:
-- `npm run build` result:
+- `npm run check` result (Cloudflare build and dry-run deploy):
+- `npm run build:node` result:
 - `npm test` result:
+- `npx openspec validate --all --strict --no-interactive` result:
 - Docker build result (required in CI; local result for Docker/packaging changes):
 - Documentation/link/language checks and focused behavior tests:
 - CI result and link for the current head SHA:
@@ -77,5 +79,5 @@ For documentation-only work, note the lightweight path when applicable. -->
 <!-- Merge, deployment, and production acceptance are separate outcomes.
 After merging, comment on each fully resolved issue in English with the PR link and
 result, then close it as completed. If auto-closed, add only a missing resolution comment.
-Verify issue state after a merge to a branch other than main; do not assume automatic closure there.
+Verify issue state after a merge to a branch other than master; do not assume automatic closure there.
 Keep partial fixes and issues requiring outstanding deployment/acceptance open. -->

@@ -15,7 +15,7 @@ cf-react-hono-template：一个全栈应用模板，新项目从它开始（GitH
 - **Cloudflare**：`backend/wrangler.jsonc` 的 `name`（Worker 名）、`d1_databases[0].database_name` 和 `database_id`（模板里是全零的占位值；在 `backend/` 里运行 `npx wrangler d1 create <名字>`，把返回的 id 填进去）。改了 `wrangler.jsonc` 的绑定之后运行 `npm run cf-typegen -w backend` 重新生成 `backend/worker-configuration.d.ts`。只部署到 Node 的项目可以不管这一项。
 - **租户选择**：`backend/src/auth/deployment.ts`（是否有个人空间、用户能否创建组织、接纳策略、关闭的 organization 端点），见下面“认证”一节。模板默认是一个也支持组织的消费者应用；所有用户共用一个组织的项目改用 `joinDefaultTenant` 并运行默认组织的 seed。
 - **登录**：模板预置的 OIDC 提供商是 `auth.zhuoling.space`（providerId `zhuoling.space`，环境变量 `ZHUOLING_SPACE_CLIENT_ID`／`ZHUOLING_SPACE_CLIENT_SECRET`；两个变量没设时不注册这个提供商）。用别的提供商时改 `backend/src/auth/options.ts` 的 `genericOAuth` 配置和 `frontend/src/features/auth/auth-client.ts`（provider id、账号设置地址）。
-- **邮箱密码登录（可选）**：没有身份提供商的应用把 `backend/src/auth/deployment.ts` 的 `emailAndPassword` 和 `frontend/src/features/auth/deployment.ts` 的 `emailAndPassword` 一起改成 `true`，落地页就多出登录／注册表单；不需要改表。注意：`ADMIN_EMAIL` 按邮箱提升管理员，而邮箱密码注册不验证邮箱，打开它之后任何人用这个邮箱注册都会成为管理员；打开前先自己注册这个账号，或加上邮箱验证。
+- **邮箱密码登录（可选）**：没有身份提供商的应用把 `backend/src/auth/deployment.ts` 的 `emailAndPassword` 和 `frontend/src/features/auth/deployment.ts` 的 `emailAndPassword` 一起改成 `true`，落地页就多出登录／注册表单；不需要改表。注意：打开它之后，`ADMIN_EMAIL` 只提升邮箱已验证的账号（任何人都能用这个邮箱注册），而模板的注册不验证邮箱；第一个管理员要么用 OIDC 登录（提供商断言的邮箱已验证），要么由项目先加上邮箱验证。
 - **OpenSpec 的语言**：模板带两套项目 schema，英文的 `zhuoling.space.en`（`openspec/config.yaml` 选中）和中文的 `zhuoling.space.zh`。要用中文写变更，用 `openspec/config.zh.yaml` 的内容替换 `openspec/config.yaml`（`docs/workflow.md` §6）。项目开始时选定一种。
 - **许可证**：模板以 MPL-2.0 发布（根目录 `LICENSE`）。项目自己决定是否保留。
 - **长期文档**：`docs/goal.md`、`docs/requirements.md`、`docs/philosophy.md`、`docs/design.md` 写的是模板；改写成项目自己的。`docs/decisions.md` 和 `docs/changelog.md` 是空的，从项目的第一条开始。根目录 `README.md` 同样改写。
@@ -51,7 +51,7 @@ backend/                       Hono API；src/runtime/cloudflare 和 src/runtime
 
 - 依赖统一提升到根目录 `node_modules` 与 `package-lock.json`；给某个 workspace 装依赖用 `npm i -w <frontend|backend> <pkg>`，仓库级工具（oxlint、concurrently、vitest、openspec）装在根目录。在 Windows 上加依赖可能丢掉 lockfile 里其他平台的可选依赖，导致 Linux 上 `npm ci` 失败；出现时在 Linux 容器里用较新的 npm 重新生成 lockfile。
 - workspace 之间不用 `workspace:` 协议，前端以 `"backend": "*"` 依赖后端。`wrangler` 和 `@cloudflare/vite-plugin` 装在 `frontend`（构建和部署从那里运行），`backend` 的 `wrangler` 脚本用的是提升到根目录的同一个包。
-- 加功能的约定见 [`docs/removing-a-feature.md`](docs/removing-a-feature.md)：一项功能之下的东西不引用它；它在组合点里的每一行都只属于它自己，所以以后去掉它只需要删文件和删行，不写新逻辑。组合点是 `backend/src/app.ts`（import、`AppDeps` 成员、`.route`、`export type`）、两个运行时的组装文件 `runtime/cloudflare/entry.ts` 和 `runtime/node/api.ts`（一段构造代码，`createApp` 每行一个成员）、`settings-registry.ts`、`backend/test/app-deps.ts`，以及前端 `app/` 下的 `nav.ts`、`router.tsx`、`settings-sections.ts`；写不成这样时先改结构。
+- 加功能的约定见 [`docs/removing-a-feature.md`](docs/removing-a-feature.md)：一项功能之下的东西不引用它；它在组合点里的每一行都只属于它自己，所以以后去掉它只需要删文件和删行，不写新逻辑。组合点是 `backend/src/app.ts`（import、`AppDeps` 成员、`.route`、`export type`）、两个运行时的组装文件 `runtime/cloudflare/entry.ts` 和 `runtime/node/api.ts`（一段构造代码，`createApp` 每行一个成员）、`settings-registry.ts`、`backend/test/app-deps.ts`，以及前端 `app/` 下的 `nav.ts`、`router.tsx`、`settings-sections.ts`；后端模块还在 `.oxlintrc.json` 里有一段自己的 override。写不成这样时先改结构。
 
 ## 常用命令
 
@@ -187,8 +187,8 @@ backend/                       Hono API；src/runtime/cloudflare 和 src/runtime
   - **Cloudflare**：开发时是 `backend/.dev.vars`（示例 `backend/.dev.vars.example`），生产是 `wrangler.jsonc` 的 `vars` 加 `wrangler secret put`。
 - `DATABASE_URL` 是可选的：只有 Node 运行时、kysely-ctl 和 `backend/auth.ts` 需要它，缺了就在启动时报错；Cloudflare 上数据库是 D1 绑定，不设这个变量。
 - 新增变量时同步更新 `.env.example` 和 `backend/.dev.vars.example`（只放占位值，不放真实 secret）。
-- `LOG_LEVEL`（`trace | debug | info | warning | error | fatal`，默认 `info`）控制所有 `app.*` 日志的最低级别。Node 上 `NODE_ENV=production` 时输出 JSON 行，其余环境输出带时间、级别和模块的可读单行；Cloudflare 上总是每条记录一行 JSON，写到 console，由 Workers Logs 收集。
-- `ADMIN_EMAIL`：这个邮箱的账号是管理员。新账号在注册时就写入 `role = 'admin'`，已存在的账号在下次登录时提升（会话 cookie 缓存 5 分钟，角色最多晚这么久生效）。全新部署靠它得到第一个管理员；不设置则不提升任何人，去掉变量也不会收回已有的角色。之后的管理员由已有管理员用 better-auth 的 admin 接口设置。
+- `LOG_LEVEL`（`trace | debug | info | warning | error | fatal`，默认 `info`）控制所有 `app.*` 日志的最低级别。Node 上 `NODE_ENV=production` 时输出 JSON 行，其余环境输出带时间、级别和模块的可读行，记录的属性逐个缩进列在下面；Cloudflare 上总是每条记录一行 JSON，写到 console，由 Workers Logs 收集。
+- `ADMIN_EMAIL`：这个邮箱的账号是管理员（打开邮箱密码登录时只限邮箱已验证的账号）。新账号在注册时就写入 `role = 'admin'`，已存在的账号在下次登录时提升（会话 cookie 缓存 5 分钟，角色最多晚这么久生效）。全新部署靠它得到第一个管理员；不设置则不提升任何人，去掉变量也不会收回已有的角色。之后的管理员由已有管理员用 better-auth 的 admin 接口设置。
 - 密钥轮换用 `BETTER_AUTH_SECRETS=<version>:<secret>,...`（最新在前）；设置后 `BETTER_AUTH_SECRET` 只用于解密旧格式数据。轮换后调用 `POST /api/admin/secrets/reencrypt`（重新加密所有使用方的密钥）。
 - `PORT`（默认 3000）和 `STATIC_ROOT` 只有 Node 运行时使用。
 

@@ -9,7 +9,7 @@ export function isAdminRole(role: unknown): boolean {
 }
 
 /**
- * Resolve the session and require the better-auth `admin` role (models/admin-api): 401
+ * Resolve the session and require the better-auth `admin` role: 401
  * UNAUTHORIZED without a session, 403 FORBIDDEN without the role. Placed before any validator,
  * so authorization precedes request validation.
  *

@@ -51,7 +51,7 @@ coding.md §7 的工作循环对应为：理解意图 → `/opsx:explore`；起�
 
 ## 5. 检查
 
-`npx openspec validate --all --strict --no-interactive` 必须与 `npm run lint`、`npm run build`、`npm test` 一起通过；CI 会运行这四项。`openspec status --change <name>` 显示已有哪些产物。已归档的变更会检查任务是否全部勾选。
+`npx openspec validate --all --strict --no-interactive` 必须与 `npm run lint`、`npm run check`、`npm run build:node`、`npm test` 一起通过；CI 会运行这五项。`openspec status --change <name>` 显示已有哪些产物。已归档的变更会检查任务是否全部勾选。
 
 ## 6. 设置与升级
 

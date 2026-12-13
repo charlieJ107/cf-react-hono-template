@@ -85,7 +85,8 @@ The boundary is enforced twice:
 - The database is Postgres through a `pg` pool (`infra/postgres/db.ts`).
 - With `STATIC_ROOT` set it serves the built SPA from the same origin, falling back to
   `index.html`; the `Dockerfile` builds one image that does so.
-- Logs are JSON lines when `NODE_ENV=production` and readable lines otherwise.
+- Logs are JSON lines when `NODE_ENV=production`, otherwise a readable line per record with its
+  properties indented below it.
 - On SIGTERM or SIGINT it closes the HTTP server, then the pool.
 - In development Vite (`frontend/vite.config.ts`) serves the SPA on port 5173 and proxies `/api`
   to this process on port 3000.
@@ -261,8 +262,8 @@ core folders                 (http, config, auth, tenancy, secrets)
 - A **capability module** (`modules/<name>`) knows no feature. It exposes an interface, declares
   the storage interface it needs, and is the only writer of its tables.
 - Nothing below a feature imports it. `app.ts`, the two runtime files, `settings-registry.ts`,
-  the test dependencies and the frontend's `nav.ts`, `router.tsx` and `settings-sections.ts` are
-  the **composition points**: the only places that name every feature, one line each.
+  the test dependencies, the frontend's `nav.ts`, `router.tsx` and `settings-sections.ts`, and a
+  module's override in `.oxlintrc.json` are the **composition points**: the only places that name every feature, one line each.
 - A feature is therefore removed by deleting its files and its lines
   ([removing-a-feature.md](removing-a-feature.md)).
 

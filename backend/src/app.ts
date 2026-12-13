@@ -18,7 +18,7 @@ import type { Memberships } from "./tenancy/store.js";
  * member is a line of its own, so removing the feature deletes it.
  */
 export interface AppDeps {
-  /** better-auth; `$context` gives the trusted origins a WebSocket upgrade is checked against. */
+  /** better-auth. `$context` (trusted origins, adapters) is passed through for a route that needs it; none does yet. */
   auth: Pick<Auth, "handler" | "api" | "$context">;
   /**
    * The users' memberships in organizations (tenancy; `createTenancyStore` over the auth database of
