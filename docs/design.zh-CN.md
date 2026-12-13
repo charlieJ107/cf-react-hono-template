@@ -79,7 +79,7 @@
 |---|---|---|
 | 迁移 | `backend/db/migrations/*.ts`，kysely-ctl，记录在 `kysely_migration` | `backend/db/d1/*.sql`，由 `wrangler d1 migrations apply` 执行 |
 | 认证表结构 | 经 `backend/auth.ts` 运行 `auth generate`，输出到 `db/sql/`，由迁移执行 | 经 `backend/auth.d1.ts` 运行 `auth generate`；输出保存为 `db/d1/` 下一个带编号的文件 |
-| 默认组织 | seed `db/seeds/…_default_organization.ts` | seed `db/d1-seeds/default_organization.sql` |
+| 默认组织（仅 `joinDefaultTenant`） | seed `db/seeds/…_default_organization.ts` | seed `db/d1-seeds/default_organization.sql` |
 | JSON | `jsonb` | 存 JSON 的文本 |
 | 时间 | `timestamptz` | ISO 8601 文本，由代码写入 |
 | 事务 | 有 | 没有交互式事务 |
@@ -89,7 +89,7 @@ D1 是一次只能执行一条语句（或一个 batch）的 SQLite；事务不�
 - **D1 的 dialect 拒绝开始事务。** `infra/d1/dialect.ts` 抛出错误；悄悄的空操作会让代码以为自己有其实没有的原子性和隔离。
 - **Better Auth 在 SQLite 上不用事务运行**（认证配置里的 `transaction: false`）。它的多语句写入在那里不是原子的。
 - **设置在 SQLite 上按命名空间乐观写入。** `infra/sqlite/settings.ts` 读出一个命名空间的行，在代码里合并，只在存的值没有变时写回，最多重试八次，然后失败而不覆盖。改不同成员的并发 patch 都会生效，与 Postgres 相同。涉及多个命名空间的 patch 在 Postgres 上是一个事务，在 SQLite 上是一串各自独立的写入，所以中途失败时前面的命名空间已经改了（[settings 设计](settings/design.zh-CN.md) §4）。
-- **租户的写入在两边相同。** 加成员和建组织都是单条幂等语句（`on conflict … do nothing`）；两种数据库都不需要为它们开事务。
+- **租户的写入在两边相同。** 接纳时加成员是单条幂等语句（`on conflict … do nothing`）；两种数据库都不需要为它开事务。个人空间不写任何地方：它没有行。
 
 需要多条语句一起成功的功能，在 D1 上要设计成单条语句或幂等的步骤，否则就写明它在那里的保证更弱。
 
@@ -101,9 +101,9 @@ SQLite 实现的测试在 CI 里对着真正的 D1 schema 跑：一个内存 SQL
 
 Better Auth 是用户、会话、组织和成员关系的唯一存储。它的配置只有一个来源 `auth/options.ts`，两个运行时和 CLI 入口都用它，所以 `auth generate` 看到的表结构就是生产使用的表结构。插件：`admin`、`organization`、`apiKey`、`bearer`，以及在设置了 client id 和 secret 时对接 OIDC 提供商的 `genericOAuth`。
 
-部署的选择是代码，不是环境变量：`auth/deployment.ts` 里有是否打开邮箱密码登录、用户能否创建组织、接纳策略和关闭的 organization 端点。前端镜像它要显示的那一项（`features/auth/deployment.ts`）。
+部署的选择是代码，不是环境变量：`auth/deployment.ts` 里有是否打开邮箱密码登录、用户是否有个人空间、用户能否创建组织、接纳策略和关闭的 organization 端点。前端镜像它要显示的那一项（`features/auth/deployment.ts`）。
 
-租户就是组织。每个已登录的请求在 `requireAuth` 里解析成一个所有者，即一个租户加一个用户；路由只通过它访问所属数据。细节见 [tenancy 设计](tenancy/design.zh-CN.md)。
+租户是用户的个人空间或一个组织。每个已登录的请求在 `requireAuth` 里解析成一个所有者，即一个租户加一个用户（用户仍是活动组织的成员时用它，否则用个人空间）；路由只通过它访问所属数据。细节见 [tenancy 设计](tenancy/design.zh-CN.md)。
 
 ## 6. 密钥与配置
 

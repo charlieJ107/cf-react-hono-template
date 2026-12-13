@@ -8,9 +8,11 @@ const statements = [
 	`create table settings (
 		-- Only 'user' exists; platform and tenant are a change of this CHECK and of the resolver.
 		scope text not null check (scope in ('user')),
-		-- The tenant the subject acts in (tenancy/owner): the same user has separate overrides in
-		-- each tenant.
-		tenant_id text not null references organization (id) on delete restrict,
+		-- The tenant the subject acts in (tenancy/owner): an organization id, or 'personal:' and the
+		-- user id for the subject's personal space; the same user has separate overrides in each
+		-- tenant. No foreign key: a personal space has no row. The CHECK below keeps a personal
+		-- tenant to its own user.
+		tenant_id text not null,
 		-- The user id for scope 'user'. No foreign key: a platform row would have no subject; users
 		-- are soft-deleted, so user rows are never orphaned.
 		subject_id text not null,
@@ -21,7 +23,8 @@ const statements = [
 		created_at timestamptz not null default current_timestamp,
 		updated_at timestamptz not null default current_timestamp,
 		deleted_at timestamptz,
-		primary key (scope, tenant_id, subject_id, namespace)
+		primary key (scope, tenant_id, subject_id, namespace),
+		check (substr(tenant_id, 1, 9) <> 'personal:' or tenant_id = 'personal:' || subject_id)
 	)`,
 ]
 

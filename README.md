@@ -17,7 +17,7 @@ the placeholders listed at the top of [`AGENTS.md`](AGENTS.md), and adds its own
 | Frontend (`frontend/`) | React 19, Vite 8, Tailwind CSS 4, shadcn (`base-vega` on Base UI), React Router 8 as a library, SWR over a typed Hono RPC client. An app shell with sidebar and user menu, a landing page, Home, Profile and Settings pages. |
 | Backend (`backend/`) | Hono, Kysely, zod, better-auth 1.7, LogTape. A platform-neutral core (`createApp(deps)`) assembled by two runtimes: `src/runtime/cloudflare/` (D1) and `src/runtime/node/` (Postgres). |
 | Sign-in | OIDC through better-auth (a preset provider), optional email and password. Admin, organization, API key and bearer plugins. |
-| Tenancy | Every owned row belongs to a tenant (a better-auth organization) and a user. As shipped, every user joins one default organization. |
+| Tenancy | Every owned row belongs to a tenant and a user. A tenant is the user's personal space (every user has one; it is not an organization) or a better-auth organization users create and share. As shipped, users start in their personal space and can create organizations. |
 | Settings | A module where a feature declares typed settings with defaults in code; only what a user changed is stored. `GET` / `PATCH /api/settings` and a Settings page. No setting is registered yet. |
 | Secrets | A cipher (AES-256-GCM, keys derived per purpose) for secrets that must be handed back to outside systems, with re-encryption after a key rotation. |
 | Tooling | TypeScript 7, Oxlint (type-aware), Vitest, OpenSpec for spec-driven changes, a CI workflow, a Dockerfile. |
@@ -55,7 +55,6 @@ Local development needs no Cloudflare account: the database is a local D1 kept u
 ```sh
 cp backend/.dev.vars.example backend/.dev.vars   # then set BETTER_AUTH_SECRET (npx auth secret)
 npm run db:migrate:d1:local                      # apply backend/db/d1/*.sql to the local D1
-npm run db:seed:d1:local                         # create the default organization (once)
 npm run dev                                      # http://localhost:5173, SPA and Worker in one process
 ```
 
@@ -90,7 +89,6 @@ configuration without uploading. Migrations are never run by a deploy.
 ```sh
 cp .env.example .env      # then set DATABASE_URL and BETTER_AUTH_SECRET (npx auth secret)
 npm run db:migrate        # apply backend/db/migrations to the database
-npm run db:seed           # create the default organization (once)
 npm run dev:node          # API on :3000, Vite on :5173 proxying /api; open http://localhost:5173
 ```
 
@@ -118,9 +116,12 @@ server, the public origin in production.
   try the template without an OIDC client. Sign-up does not verify the email address, so read the
   note on `ADMIN_EMAIL` in `AGENTS.md` before turning it on in production.
 - **The first administrator.** Set `ADMIN_EMAIL`; the account with that email gets the `admin` role.
-- **Tenants.** Every user joins the organization `default`, which the seed creates. Without the
-  seed, sign-in works and every API call answers 403 `NO_TENANT`. Other choices (personal
-  organizations, no admission) are one value in `backend/src/auth/deployment.ts`.
+- **Tenants.** Every user has a personal space and acts in it unless the session has an active
+  organization; users can create organizations and invite others (there is no organization page
+  in the frontend yet). For an application whose users all share one organization, choose
+  `joinDefaultTenant` in `backend/src/auth/deployment.ts` and run the default organization's
+  seed once per database (`npm run db:seed`, or `npm run db:seed:d1:local` / `:remote`); the other
+  choices are values in the same file.
 
 ## Commands
 

@@ -35,7 +35,7 @@ settings (scope, tenant_id, subject_id, namespace, value jsonb, created_at, upda
 -- SQLite（D1）：同样的列；value 是 JSON 文本，三个时间是 ISO 8601 文本
 ```
 
-每个作用域、租户、subject 和命名空间一行，只放 subject 改过的成员；所有成员都重置之后是 `{}`。`scope` 是 `user`（CHECK 约束）。`tenant_id` 是用户所处的租户（指向 `organization` 的外键，见 [tenancy](../tenancy/design.zh-CN.md)），所以同一个用户在每个租户里各有一份覆盖值；`get`、`view` 和 `patch` 接收 `Owner`。`subject_id` 是用户 id，没有外键，因为平台行没有 subject。`tenant_id` 非空；以后的平台作用域没有租户，那次改动会放宽这一列并决定它的键（这不是否决平台作用域的决定）。
+每个作用域、租户、subject 和命名空间一行，只放 subject 改过的成员；所有成员都重置之后是 `{}`。`scope` 是 `user`（CHECK 约束）。`tenant_id` 是用户所处的租户，即一个组织或用户的个人空间（没有外键；检查约束保证个人租户只属于它自己的 subject，见 [tenancy](../tenancy/design.zh-CN.md) §3），所以同一个用户在每个租户里各有一份覆盖值；`get`、`view` 和 `patch` 接收 `Owner`。`subject_id` 是用户 id，没有外键，因为平台行没有 subject。`tenant_id` 非空；以后的平台作用域没有租户，那次改动会放宽这一列并决定它的键（这不是否决平台作用域的决定）。
 
 在 Postgres 上时间列有数据库默认值；在 SQLite 上由存储写入，因为 D1 不能绑定 `Date`。
 

@@ -14,10 +14,10 @@ export const sample = defineSettings("chat", {
 
 /**
  * settings/store, run against any SettingsRepository through the settings module: the in-memory
- * double (vitest) and the Postgres adapter (backend/test/settings-postgres.ts). `repository` and
- * `concurrent` are the same storage reached through two connections (the double passes itself
- * twice). Subjects are fresh per run, so the suite can run against storage that is not empty; the
- * two tenants must exist in that storage (organization rows on Postgres).
+ * double and the SQLite adapter (vitest) and the Postgres adapter (backend/test/settings-postgres.ts).
+ * `repository` and `concurrent` are the same storage reached through two connections (the double
+ * passes itself twice). Subjects are fresh per run, so the suite can run against storage that is not
+ * empty; the two tenants are organization tenant ids, which need no row in that storage.
  * Returns what it did, for the script's summary.
  */
 export async function settingsContract({ repository, concurrent, tenants, races = 25 }: {

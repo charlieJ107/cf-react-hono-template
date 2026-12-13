@@ -81,7 +81,7 @@ Reading SHALL resolve each member to the user's stored value when one exists and
 - **THEN** `patch` rejects with `AppError` 400 `INVALID_REQUEST` whose issues carry the path, and nothing is stored, also when another namespace of the same patch is valid
 
 ### Requirement: Stored overrides belong to a scope
-Every stored override SHALL belong to a scope and a subject within it. The only scope is `user`, whose subject is the user id within a tenant; one owner never reads or changes another owner's overrides, and the same user has separate overrides in each tenant. Rows are soft-deleted like every table; no operation of this capability deletes a row.
+Every stored override SHALL belong to a scope and a subject within it. The only scope is `user`, whose subject is the user id within a tenant (an organization or the user's personal space); one owner never reads or changes another owner's overrides, and the same user has separate overrides in each tenant. Rows are soft-deleted like every table; no operation of this capability deletes a row.
 
 #### Scenario: Shape
 - **WHEN** overrides are stored in Postgres
@@ -90,14 +90,15 @@ Every stored override SHALL belong to a scope and a subject within it. The only 
 ```sql
 create table settings (
   scope       text not null check (scope in ('user')),
-  tenant_id   text not null references organization (id) on delete restrict,
+  tenant_id   text not null,              -- organization id, or 'personal:' || subject_id (tenancy/owner)
   subject_id  text not null,              -- the user id for scope 'user'
   namespace   text not null,
   value       jsonb not null,             -- overridden members only; {} after every member was reset
   created_at  timestamptz not null default current_timestamp,
   updated_at  timestamptz not null default current_timestamp,
   deleted_at  timestamptz,
-  primary key (scope, tenant_id, subject_id, namespace)
+  primary key (scope, tenant_id, subject_id, namespace),
+  check (substr(tenant_id, 1, 9) <> 'personal:' or tenant_id = 'personal:' || subject_id)
 )
 ```
 
@@ -119,14 +120,15 @@ On SQLite (Cloudflare D1), which has neither interactive transactions nor row lo
 ```sql
 create table settings (
   scope       text not null check (scope in ('user')),
-  tenant_id   text not null references organization (id) on delete restrict,
+  tenant_id   text not null,              -- organization id, or 'personal:' || subject_id (tenancy/owner)
   subject_id  text not null,
   namespace   text not null,
   value       text not null,              -- JSON text; overridden members only
   created_at  text not null,              -- ISO 8601, written by the storage
   updated_at  text not null,
   deleted_at  text,
-  primary key (scope, tenant_id, subject_id, namespace)
+  primary key (scope, tenant_id, subject_id, namespace),
+  check (substr(tenant_id, 1, 9) <> 'personal:' or tenant_id = 'personal:' || subject_id)
 )
 ```
 

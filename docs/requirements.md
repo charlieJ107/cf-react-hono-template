@@ -63,9 +63,11 @@ and bearer tokens authenticate non-browser clients.
 
 ### Tenancy
 
-Data belongs to a user within a tenant. A tenant is an organization; as shipped there is one
-default organization that every user joins, and a deployment can choose personal organizations
-or admission by invitation only. What one owner stores is absent for every other owner. See
+Data belongs to a user within a tenant. A tenant is the user's personal space, which every user
+has and which is not an organization, or an organization that users create and share. As
+shipped, users start in their personal space and may create organizations; a deployment can
+instead put every user into one default organization, or require an organization for every
+request. What one owner stores is absent for every other owner. See
 [tenancy](tenancy/requirements.md).
 
 ### Settings

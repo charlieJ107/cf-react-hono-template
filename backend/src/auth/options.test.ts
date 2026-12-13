@@ -4,7 +4,7 @@ import type { Kysely } from "kysely";
 import { describe, expect, it } from "vitest";
 import { memoryTenancyStore } from "../../test/tenancy.js";
 import { parseEnv } from "../config/env.js";
-import { joinDefaultTenant, noAdmission, personalTenant } from "../tenancy/admission.js";
+import { joinDefaultTenant, noAdmission, type TenantAdmission } from "../tenancy/admission.js";
 import { createAuthOptions } from "./options.js";
 
 const base = {
@@ -38,81 +38,79 @@ describe("ADMIN_EMAIL", () => {
 const alice = { id: "alice", email: "alice@example.com", name: "Alice" };
 
 describe("session.create.before (tenancy/membership)", () => {
-  const hook = (store: ReturnType<typeof memoryTenancyStore>["store"], admission = joinDefaultTenant(store)) =>
-    createAuthOptions(db, "postgres", parseEnv(base), { store, admission }).databaseHooks.session.create.before;
+  type Store = ReturnType<typeof memoryTenancyStore>["store"];
+  const hook = (store: Store, tenancy: { admission?: TenantAdmission; personalSpaces?: boolean } = {}) =>
+    createAuthOptions(db, "postgres", parseEnv(base), { store, ...tenancy }).databaseHooks.session.create.before;
   const session = { userId: "alice", token: "t" };
+  const withDefault = () => memoryTenancyStore({ users: [alice], organizations: [{ id: "default", slug: "default" }] });
 
-  it("exists without ADMIN_EMAIL, joins a new user to the default organization and starts the session there", async () => {
-    const tenancy = memoryTenancyStore({ users: [alice], organizations: [{ id: "default", slug: "default" }] });
-    expect(await hook(tenancy.store)(session)).toEqual({ data: { ...session, activeOrganizationId: "default" } });
-    expect(tenancy.members).toEqual([{ tenantId: "default", userId: "alice", role: "member" }]);
+  it("as shipped, admits nobody and starts the session in the personal space", async () => {
+    const tenancy = withDefault();
+    expect(await hook(tenancy.store)(session)).toEqual({ data: { ...session, activeOrganizationId: null } });
+    expect(tenancy.members).toEqual([]);
+    expect(await noAdmission(alice)).toBeNull();
   });
 
-  it("admits nobody when the default organization is missing: the session is created with no active organization", async () => {
+  it("joinDefaultTenant joins a new user to the default organization; the session starts in the personal space, or there with personal spaces off", async () => {
+    const on = withDefault();
+    expect(await hook(on.store, { admission: joinDefaultTenant(on.store) })(session)).toEqual({ data: { ...session, activeOrganizationId: null } });
+    expect(on.members).toEqual([{ tenantId: "default", userId: "alice", role: "member" }]);
+    const off = withDefault();
+    expect(await hook(off.store, { admission: joinDefaultTenant(off.store), personalSpaces: false })(session))
+      .toEqual({ data: { ...session, activeOrganizationId: "default" } });
+  });
+
+  it("joinDefaultTenant admits nobody when the default organization is missing", async () => {
     const tenancy = memoryTenancyStore({ users: [alice] });
-    expect(await hook(tenancy.store)(session)).toEqual({ data: { ...session, activeOrganizationId: null } });
+    expect(await hook(tenancy.store, { admission: joinDefaultTenant(tenancy.store), personalSpaces: false })(session))
+      .toEqual({ data: { ...session, activeOrganizationId: null } });
     expect(tenancy.members).toEqual([]);
   });
 
-  it("does not call the strategy for a user who already has a tenant, and starts in the earliest membership", async () => {
-    const tenancy = memoryTenancyStore({ users: [alice], organizations: [{ id: "default", slug: "default" }] });
+  it("does not call the strategy for a user who already has a tenant; with personal spaces off, starts in the earliest membership", async () => {
+    const tenancy = withDefault();
     await tenancy.store.addMember({ tenantId: "t1", userId: "alice", role: "member" });
     await tenancy.store.addMember({ tenantId: "t2", userId: "alice", role: "member" });
     let called = 0;
-    const counting = (user: typeof alice) => { called++; return joinDefaultTenant(tenancy.store)(user); };
-    expect(await hook(tenancy.store, counting)(session)).toEqual({ data: { ...session, activeOrganizationId: "t1" } });
+    const counting: TenantAdmission = (user) => { called++; return joinDefaultTenant(tenancy.store)(user); };
+    expect(await hook(tenancy.store, { admission: counting })(session)).toEqual({ data: { ...session, activeOrganizationId: null } });
+    expect(await hook(tenancy.store, { admission: counting, personalSpaces: false })(session)).toEqual({ data: { ...session, activeOrganizationId: "t1" } });
     expect(called).toBe(0);
     expect(tenancy.members.map((m) => m.tenantId)).toEqual(["t1", "t2"]);
   });
 
   it("keeps one membership when two first sessions are created at once", async () => {
-    const tenancy = memoryTenancyStore({ users: [alice], organizations: [{ id: "default", slug: "default" }] });
-    const results = await Promise.all([hook(tenancy.store)(session), hook(tenancy.store)({ ...session, token: "u" })]);
+    const tenancy = withDefault();
+    const first = hook(tenancy.store, { admission: joinDefaultTenant(tenancy.store), personalSpaces: false });
+    const results = await Promise.all([first(session), first({ ...session, token: "u" })]);
     expect(results.map((r) => r.data.activeOrganizationId)).toEqual(["default", "default"]);
     expect(tenancy.members).toHaveLength(1);
-  });
-
-  it("personalTenant creates one organization named after the user, as owner; noAdmission admits nobody", async () => {
-    const fresh = memoryTenancyStore({ users: [alice] });
-    expect(await hook(fresh.store, personalTenant(fresh.store))(session)).toEqual({ data: { ...session, activeOrganizationId: "org-1" } });
-    expect(fresh.members).toEqual([{ tenantId: "org-1", userId: "alice", role: "owner" }]);
-
-    // Ids that differ only in case are different users with different organizations.
-    const tenancy = memoryTenancyStore({ users: [alice] });
-    const upper = { id: "ALICE", email: "upper@example.com", name: "Upper" };
-    expect(await personalTenant(tenancy.store)(alice)).toEqual({ tenantId: "org-1", role: "owner" });
-    expect(await personalTenant(tenancy.store)(upper)).toEqual({ tenantId: "org-2", role: "owner" });
-    expect([...tenancy.organizations.keys()]).toEqual(["personal-alice", "personal-ALICE"]);
-    // A taken slug is refused, never joined: the user's own second attempt, or someone else's organization.
-    await expect(personalTenant(tenancy.store)(alice)).rejects.toThrow(/taken/);
-    const squatted = memoryTenancyStore({ users: [alice], organizations: [{ id: "someone-elses", slug: "personal-alice" }] });
-    await expect(hook(squatted.store, personalTenant(squatted.store))(session)).rejects.toThrow(/taken/);
-    expect(squatted.members).toEqual([]);
-    expect(await noAdmission(alice)).toBeNull();
-    const none = memoryTenancyStore({ users: [alice], organizations: [{ id: "default", slug: "default" }] });
-    expect((await hook(none.store, noAdmission)(session)).data.activeOrganizationId).toBeNull();
-    expect(none.members).toEqual([]);
   });
 });
 
 describe("organization settings (tenancy/membership)", () => {
   // A real better-auth instance over the memory adapter, with this deployment's plugin options.
   async function signedIn() {
-    const tenancy = memoryTenancyStore({ users: [alice], organizations: [{ id: "default", slug: "default" }] });
+    const tenancy = memoryTenancyStore({ users: [alice] });
     const tables = { user: [], session: [], account: [], verification: [], apikey: [], organization: [], member: [], invitation: [] };
     const auth = betterAuth({ ...createAuthOptions(db, "postgres", parseEnv(base), { store: tenancy.store }), database: memoryAdapter(tables) });
     const context = await auth.$context;
     const user = await context.internalAdapter.createUser({ email: "bob@example.com", name: "Bob", emailVerified: true }, { method: "admin" });
     const session = await context.internalAdapter.createSession(user.id);
-    return { auth, user, tables, headers: new Headers({ authorization: `Bearer ${session.token}` }) };
+    // Through the HTTP handler, as the browser calls it (disabledPaths applies to requests, not to auth.api).
+    const call = (method: "GET" | "POST", path: string, body?: unknown) => auth.handler(new Request(`http://localhost:5173/api/auth${path}`, {
+      method, headers: { authorization: `Bearer ${session.token}`, origin: "http://localhost:5173", "content-type": "application/json" },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }));
+    return { auth, user, tables, call, headers: new Headers({ authorization: `Bearer ${session.token}` }) };
   }
 
-  it("refuses a signed-in user's create-organization call with 403 YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION", async () => {
-    const { auth, headers, tables } = await signedIn();
-    const response = await auth.api.createOrganization({ body: { name: "Mine", slug: "mine" }, headers, asResponse: true });
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ code: "YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION" });
-    expect(tables.organization).toEqual([]);
+  it("lets a signed-in user create an organization, as its only member and owner, and makes it active", async () => {
+    const { call, user, tables } = await signedIn();
+    const response = await call("POST", "/organization/create", { name: "Mine", slug: "mine" });
+    expect(response.status).toBe(200);
+    const created = await response.json() as { id: string };
+    expect(tables.member).toEqual([expect.objectContaining({ organizationId: created.id, userId: user.id, role: "owner" })]);
+    expect(tables.session).toEqual([expect.objectContaining({ userId: user.id, activeOrganizationId: created.id })]);
   });
 
   it("refuses deleting an organization, even its owner's, with ORGANIZATION_DELETION_DISABLED", async () => {
@@ -125,31 +123,25 @@ describe("organization settings (tenancy/membership)", () => {
     expect(tables.organization).toHaveLength(1);
   });
 
-  // tenancy/membership "A member cannot read other members in this deployment", through the HTTP
-  // handler (disabledPaths applies to requests, not to server-side auth.api calls).
-  it("answers 404 for the member and invitation listings and for leave; set-active still works", async () => {
-    const { auth, headers, user, tables } = await signedIn();
+  it("lists an organization's members to its members, and set-active switches to it and back to the personal space", async () => {
+    const { auth, call, user, tables } = await signedIn();
     const other = await (await auth.$context).internalAdapter.createUser({ email: "carol@example.com", name: "Carol", emailVerified: true }, { method: "admin" });
     const now = new Date();
-    (tables.organization as unknown[]).push({ id: "default", name: "Default", slug: "default", createdAt: now });
-    (tables.member as unknown[]).push({ id: "m1", organizationId: "default", userId: user.id, role: "member", createdAt: now },
-      { id: "m2", organizationId: "default", userId: other.id, role: "member", createdAt: now });
-    const call = (method: "GET" | "POST", path: string, body?: unknown) => auth.handler(new Request(`http://localhost:5173/api/auth${path}`, {
-      method, headers: { authorization: headers.get("authorization")!, origin: "http://localhost:5173", "content-type": "application/json" },
-      ...(body ? { body: JSON.stringify(body) } : {}) }));
+    (tables.organization as unknown[]).push({ id: "team", name: "Team", slug: "team", createdAt: now });
+    (tables.member as unknown[]).push({ id: "m1", organizationId: "team", userId: user.id, role: "member", createdAt: now },
+      { id: "m2", organizationId: "team", userId: other.id, role: "member", createdAt: now });
 
-    for (const path of ["/organization/list-members?organizationId=default", "/organization/get-full-organization?organizationId=default",
-      `/organization/get-active-member-role?userId=${other.id}&organizationId=default`, "/organization/get-active-member",
-      "/organization/list-invitations?organizationId=default"]) {
-      const response = await call("GET", path);
-      expect([path, response.status]).toEqual([path, 404]);
-      expect(await response.text()).not.toMatch(/carol/);
-    }
-    expect((await call("POST", "/organization/leave", { organizationId: "default" })).status).toBe(404);
-    expect(tables.member).toHaveLength(2);
+    const members = await call("GET", "/organization/list-members?organizationId=team");
+    expect(members.status).toBe(200);
+    expect(await members.text()).toMatch(/carol@example\.com/);
 
-    const active = await call("POST", "/organization/set-active", { organizationId: "default" });
+    const active = await call("POST", "/organization/set-active", { organizationId: "team" });
     expect(active.status).toBe(200);
-    expect(await active.json()).toMatchObject({ id: "default" });
+    expect(await active.json()).toMatchObject({ id: "team" });
+    expect((await call("POST", "/organization/set-active", { organizationId: null })).status).toBe(200);
+    expect(tables.session).toEqual([expect.objectContaining({ activeOrganizationId: null })]);
+
+    expect((await call("POST", "/organization/leave", { organizationId: "team" })).status).toBe(200);
+    expect(tables.member).toHaveLength(1);
   });
 });

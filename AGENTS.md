@@ -13,7 +13,7 @@ cf-react-hono-template：一个全栈应用模板，新项目从它开始（GitH
 - **品牌**：`frontend/src/app/brand.ts`（名称、标语、logo）、`frontend/index.html` 的 `<title>`、`frontend/public/icon.svg` 与 `favicon.ico`（模板里是模板作者的图标，项目要换成自己的）。
 - **包名**：根目录 `package.json` 的 `name` 和 `version`（同时改 `package-lock.json` 里对应的两处）。
 - **Cloudflare**：`backend/wrangler.jsonc` 的 `name`（Worker 名）、`d1_databases[0].database_name` 和 `database_id`（模板里是全零的占位值；在 `backend/` 里运行 `npx wrangler d1 create <名字>`，把返回的 id 填进去）。改了 `wrangler.jsonc` 的绑定之后运行 `npm run cf-typegen -w backend` 重新生成 `backend/worker-configuration.d.ts`。只部署到 Node 的项目可以不管这一项。
-- **租户选择**：`backend/src/auth/deployment.ts`（用户能否创建组织、接纳策略、关闭的 organization 端点），见下面“认证”一节。
+- **租户选择**：`backend/src/auth/deployment.ts`（是否有个人空间、用户能否创建组织、接纳策略、关闭的 organization 端点），见下面“认证”一节。模板默认是一个也支持组织的消费者应用；所有用户共用一个组织的项目改用 `joinDefaultTenant` 并运行默认组织的 seed。
 - **登录**：模板预置的 OIDC 提供商是 `auth.zhuoling.space`（providerId `zhuoling.space`，环境变量 `ZHUOLING_SPACE_CLIENT_ID`／`ZHUOLING_SPACE_CLIENT_SECRET`；两个变量没设时不注册这个提供商）。用别的提供商时改 `backend/src/auth/options.ts` 的 `genericOAuth` 配置和 `frontend/src/features/auth/auth-client.ts`（provider id、账号设置地址）。
 - **邮箱密码登录（可选）**：没有身份提供商的应用把 `backend/src/auth/deployment.ts` 的 `emailAndPassword` 和 `frontend/src/features/auth/deployment.ts` 的 `emailAndPassword` 一起改成 `true`，落地页就多出登录／注册表单；不需要改表。注意：`ADMIN_EMAIL` 按邮箱提升管理员，而邮箱密码注册不验证邮箱，打开它之后任何人用这个邮箱注册都会成为管理员；打开前先自己注册这个账号，或加上邮箱验证。
 - **OpenSpec 的语言**：模板带两套项目 schema，英文的 `zhuoling.space.en`（`openspec/config.yaml` 选中）和中文的 `zhuoling.space.zh`。要用中文写变更，用 `openspec/config.zh.yaml` 的内容替换 `openspec/config.yaml`（`docs/workflow.md` §6）。项目开始时选定一种。
@@ -70,9 +70,9 @@ backend/                       Hono API；src/runtime/cloudflare 和 src/runtime
 | Lint 全仓库 | `npm run lint` |
 | 运行全部测试 | `npm test`（只跑一个 workspace：`npx vitest run --project backend` / `--project frontend`） |
 | D1：执行迁移（本地开发库 / 远端） | `npm run db:migrate:d1:local` / `npm run db:migrate:d1:remote` |
-| D1：建默认组织（每个库在第一次迁移后做一次） | `npm run db:seed:d1:local` / `npm run db:seed:d1:remote` |
+| D1：建默认组织（只有使用 `joinDefaultTenant` 的部署需要；每个库在第一次迁移后做一次） | `npm run db:seed:d1:local` / `npm run db:seed:d1:remote` |
 | Postgres：执行迁移 | `npm run db:migrate` |
-| Postgres：建默认组织（每个库在第一次迁移后做一次；目前只有这一个 seed） | `npm run db:seed` |
+| Postgres：建默认组织（只有使用 `joinDefaultTenant` 的部署需要；每个库在第一次迁移后做一次；目前只有这一个 seed） | `npm run db:seed` |
 | 为 D1 生成 better-auth 的表结构差异 | `npm run auth:generate:d1 -w backend`（流程见 runbook） |
 | 改了 `wrangler.jsonc` 的绑定后重新生成 Worker 类型 | `npm run cf-typegen -w backend` |
 | 构建 Docker 镜像（Node） | `docker build -t <name> .`（运行时 `docker run --env-file .env -p 3000:3000 …`） |
@@ -137,7 +137,7 @@ backend/                       Hono API；src/runtime/cloudflare 和 src/runtime
 - 给 `AppDeps` 加成员时两个运行时和 `backend/test/app-deps.ts` 都要加；一种存储要在两个数据库上各有实现（Postgres 在 `infra/postgres/`，SQLite 在 `infra/sqlite/`），并通过同一套契约测试。
 - 日志统一用 LogTape：模块内 `const log = getLogger(["app", "<模块>", "<组件>"])`，不用 `console.*`。记录捕获到的错误时传 `serializeError(e)`（`src/http/log-error.ts`），不要直接传错误对象。sink 由 `runtime/<platform>/logging.ts` 配置；测试用 `backend/test/logs.ts` 的 `captureLogs()` 断言日志。每个 `/api` 请求有一个 id（`X-Request-Id`），处理它期间写的每条记录都带 `requestId`。
 - import 使用 NodeNext 风格的 `.js` 扩展名。
-- 数据的所有者是租户加用户（`docs/tenancy/`）：`backend/src/tenancy/owner.ts` 的 `Owner = { tenantId, ownerId }`（`tenantId` 是 better-auth 的 `organization.id`），每个存储所属数据的模块在边界上都接收 `owner: Owner`，不接收裸的用户 id；行类型保留 `ownerId` 并带 `tenantId`。同一用户在另一个租户里是另一个所有者，彼此的数据互不可见。每个仓储语句都按租户和所有者过滤，每套仓储契约测试都有“同一用户 id、另一个租户”的用例。请求之外的工作从自己的行取所有者，从不读会话。带 `ownerId` 的日志记录同时带 `tenantId`。`tenancy/` 是核心层文件夹（`store.ts` 是成员关系的 Kysely 实现，Postgres 和 SQLite 共用，认证配置要用它，所以不在 `infra/`），不是模块。
+- 数据的所有者是租户加用户（`docs/tenancy/`）：`backend/src/tenancy/owner.ts` 的 `Owner = { tenantId, ownerId }`（`tenantId` 是 better-auth 的 `organization.id`，或用户个人空间的 `personal:<用户 id>`，见 `personalTenantId`；个人空间不是组织，没有行、slug 或成员关系），每个存储所属数据的模块在边界上都接收 `owner: Owner`，不接收裸的用户 id；行类型保留 `ownerId` 并带 `tenantId`。同一用户在另一个租户里是另一个所有者，彼此的数据互不可见。每个仓储语句都按租户和所有者过滤，每套仓储契约测试都有“同一用户 id、另一个租户”的用例。请求之外的工作从自己的行取所有者，从不读会话。带 `ownerId` 的日志记录同时带 `tenantId`。`tenancy/` 是核心层文件夹（`store.ts` 是成员关系的 Kysely 实现，Postgres 和 SQLite 共用，认证配置要用它，所以不在 `infra/`），不是模块。
 - 需要原样交还给外部系统的密钥由核心层文件夹 `backend/src/secrets/` 加密（`docs/secrets/`）：它只做封存和解开（AES-256-GCM，密钥按 purpose 用 HKDF-SHA-256 从带版本的 better-auth secret 和部署的 salt 派生），没有表，不认识所有者和功能，密文留在各使用方自己的表里。拿到加密器的唯一入口是 `secrets.use({ purpose, reencrypt })`：使用方同时交出重写自己过期行的函数，`POST /api/admin/secrets/reencrypt` 依次运行所有使用方。purpose 和 salt（`secrets/deployment.ts` 的 `SECRET_SALT`，单独一个文件）一经使用就永远不能改，改了就解不开已存的密钥。只比较、不交还的凭据存哈希，不经过它。模板里还没有使用方，这个路由现在回答 `{ reencrypted: 0, consumers: [] }`。
 - `modules/settings` 是能力模块，不认识任何功能，也不引用其他模块：功能用 `defineSettings(namespace, shape)` 声明一个命名空间（zod shape，每个成员都带 `.default(...)`，接受 `null` 的成员默认值必须是 `null`，因为 patch 里的 `null` 表示恢复默认），在 `backend/src/settings-registry.ts` 登记一行（顺序即 Settings 页的顺序，也是 `/api/settings` RPC 类型的来源），读取用 `settings.get(owner, definition)`。存储只放用户改过的成员：`settings` 表每个（scope，租户，subject，namespace）一行（同一用户在不同租户里的设置各自独立），只有 `user` 这一种 scope，`subject_id` 没有外键；默认值在代码里，读取逐个成员解析，存的值不再符合类型时取默认值，不认识的键忽略并保留。加删设置、改默认值都不需要迁移或路由。模板没有登记任何命名空间（`settings-registry.ts` 是空数组），`GET /api/settings` 回答 `{ settings: {} }`。两种存储的保证不同，见“数据库与迁移”里的 D1 一条。
 - `modules/messages/storable.ts`：`storable(value)` 把字符串值和 key 里的 U+0000 与孤立代理项替换为 U+FFFD，用于把来自外部、不经 `validate` 的内容写进数据库之前。
@@ -152,10 +152,10 @@ backend/                       Hono API；src/runtime/cloudflare 和 src/runtime
 
 - `/api` 下所有非 2xx 的 JSON 响应都是 `ErrorBody`：`{ code, message, issues? }`。`code` 是稳定的大写下划线标识（客户端据此分支），`message` 是给人看的英文，`issues` 放结构化细节（如 zod issues）。类型从 `backend/app` 导出。
 - 业务错误一律 `throw new AppError(status, code, message, issues?)`（`src/http/errors.ts`），由 `createApp` 上的 `onError` 统一转成响应；不要在路由里手写错误 JSON。
-- 内置的 code：`INVALID_REQUEST`（400，校验失败）、`UNAUTHORIZED`（401）、`FORBIDDEN`（403，`requireAdmin`）、`NO_TENANT`（403，`requireAuth`）、`NOT_FOUND`（404，未匹配的 `/api` 路由）、`HTTP_<status>`（Hono `HTTPException`）、`INTERNAL_ERROR`（500，未预期异常；真实错误只记日志，不返回给客户端）。
+- 内置的 code：`INVALID_REQUEST`（400，校验失败）、`UNAUTHORIZED`（401）、`FORBIDDEN`（403，`requireAdmin`）、`NO_TENANT`（403，`requireAuth`，只在关闭个人空间时出现）、`NOT_FOUND`（404，未匹配的 `/api` 路由）、`HTTP_<status>`（Hono `HTTPException`）、`INTERNAL_ERROR`（500，未预期异常；真实错误只记日志，不返回给客户端）。
 - 请求校验用 `validate(target, schema)`（`src/http/validate.ts`，包装 `@hono/zod-validator`），保留 RPC 的输入类型。
 - `validate` 在 schema 通过后拒绝任何含 U+0000 或孤立代理项（如单独的 `\ud83d`）的字符串值或对象 key：400 `INVALID_REQUEST`，issue 的 path 指向第一个这样的字符串。Postgres `text`（以及 `jsonb` 里的字符串）存不下这两种字符；请求字段按契约是文本，所以拒绝而不是替换。文档里写这两种字符时用 `U+0000`、`\ud83d` 这样的写法，不要写入字面字符（字面零字节会让 git 把文件当作二进制）。
-- 需要登录的路由用 `requireAuth(auth)` 中间件（`src/http/require-auth.ts`，`auth` 是 `{ api, memberships }`），之后通过 `c.var.session` 取 `{ user, session }`，通过 `c.var.owner` 取请求的所有者：每个请求都读一次用户的成员关系，用户仍是会话活动组织的成员时用它，否则用唯一的成员关系，否则 403 `NO_TENANT`。路由只用 `c.var.owner` 访问所属数据。`requireAdmin` 只检查平台的 `admin` 角色，不解析所有者（管理员路由操作平台级数据）。
+- 需要登录的路由用 `requireAuth(auth)` 中间件（`src/http/require-auth.ts`，`auth` 是 `{ api, memberships, personalSpaces }`），之后通过 `c.var.session` 取 `{ user, session }`，通过 `c.var.owner` 取请求的所有者：会话有活动组织时读一次用户的成员关系，用户仍是它的成员就用它，否则用用户的个人空间（个人空间关闭时改为：唯一的成员关系，否则 403 `NO_TENANT`）。路由只用 `c.var.owner` 访问所属数据。`requireAdmin` 只检查平台的 `admin` 角色，不解析所有者（管理员路由操作平台级数据）。
 
 ### 前端：API 调用标准（hono client + SWR）
 
@@ -170,7 +170,7 @@ backend/                       Hono API；src/runtime/cloudflare 和 src/runtime
 - 测试文件与源码放在一起：`*.test.ts` / `*.test.tsx`。后端路由测试用 `createApp(deps)` 注入假的依赖，再调用 `app.request()`，不连真实数据库：从 `backend/test/app-deps.ts` 的 `testAppDeps()`（每个 `AppDeps` 成员一行）展开，再每行覆盖一个成员。前端组件测试用 Testing Library，用 `vi.stubGlobal("fetch", …)` 模拟后端；各功能共用的辅助在 `frontend/src/test-utils.ts`，不放在某个功能目录里。
 - 一种存储一套契约测试，每个实现都跑：`backend/test/settings-contract.ts` 在 CI 里跑内存实现（`backend/test/settings.ts`）和 SQLite 实现。
 - **SQLite 测试（CI 里跑）**：`backend/test/sqlite.ts` 的 `d1SchemaDb()` 用 Node 自带的 `node:sqlite` 建一个内存库，按顺序执行 `backend/db/d1/` 的每个迁移文件，所以测试跑在真正的 D1 schema 上：`src/infra/sqlite/settings.test.ts`（设置的契约，含并发 patch 和软删除行的复活）和 `src/tenancy/store.sqlite.test.ts`。它不重现 D1 自己的限制（没有交互式事务、语句经 HTTP 执行），被测代码不能依赖事务。
-- **Postgres 验收脚本（按需跑，CI 不跑）**：`node --env-file=.env --import tsx backend/test/settings-postgres.ts --allow-remote` 和 `backend/test/tenancy-postgres.ts`（同样的写法）。它们改用不经 pooler 的主机，在自己建的 UUID schema 里工作，结束时删掉这个 schema；主机不是本机时要加 `--allow-remote`。`tenancy-postgres.ts` 在空 schema 上跑完整条 Postgres 迁移时间线，检查每张表的租户列和键；新表要加进它的 `tenantNotNull` 或 `platformWide` 列表，否则它失败。
+- **Postgres 验收脚本（按需跑，CI 不跑）**：`node --env-file=.env --import tsx backend/test/settings-postgres.ts --allow-remote` 和 `backend/test/tenancy-postgres.ts`（同样的写法）。它们改用不经 pooler 的主机，在自己建的 UUID schema 里工作，结束时删掉这个 schema；主机不是本机时要加 `--allow-remote`。`tenancy-postgres.ts` 在空 schema 上跑完整条 Postgres 迁移时间线，检查每张表的租户列、个人租户检查约束和键；新表要加进它的 `tenantNotNull` 或 `platformWide` 列表，否则它失败。
 - 只写有实际验证价值的测试，不写示例或占位测试。
 
 ## 部署与 CI
@@ -195,10 +195,10 @@ backend/                       Hono API；src/runtime/cloudflare 和 src/runtime
 ## 认证（better-auth）
 
 - 配置唯一来源：`backend/src/auth/options.ts` 的 `createAuthOptions(db, dbType, env)`（`dbType` 是 `"postgres"` 或 `"sqlite"`），两个运行时与 CLI 共用，保证 `auth generate` 看到的插件集合与生产一致。
-- 插件：`admin`、`organization`（租户就是组织；禁用删除组织，不限成员数，不开团队和动态访问控制）、`apiKey`（`@better-auth/api-key`）、`bearer`、`genericOAuth`（对接 OIDC provider `auth.zhuoling.space`，providerId `zhuoling.space`；只在两个 `ZHUOLING_SPACE_*` 变量都设置时注册，它不加表）；开启 `session.cookieCache`（5 分钟）；邮箱密码登录由 `auth/deployment.ts` 的 `emailAndPassword` 决定，模板里是关的。前端用 `authClient.signIn.social({ provider: "zhuoling.space" })` 登录（1.7 已移除 `genericOAuthClient`）。
+- 插件：`admin`、`organization`（组织是用户共享的租户，个人空间不是组织；禁用删除组织，不限成员数，不开团队和动态访问控制）、`apiKey`（`@better-auth/api-key`）、`bearer`、`genericOAuth`（对接 OIDC provider `auth.zhuoling.space`，providerId `zhuoling.space`；只在两个 `ZHUOLING_SPACE_*` 变量都设置时注册，它不加表）；开启 `session.cookieCache`（5 分钟）；邮箱密码登录由 `auth/deployment.ts` 的 `emailAndPassword` 决定，模板里是关的。前端用 `authClient.signIn.social({ provider: "zhuoling.space" })` 登录（1.7 已移除 `genericOAuthClient`）。
 - `rateLimit` 使用内存存储，不建 `rateLimit` 表（在 Workers 上每个 isolate 各有一份）。
 - SQLite（D1）上 better-auth 以 `transaction: false` 运行：D1 没有交互式事务，它的多语句写入不在事务里。
-- 部署的选择写在代码里，不是环境变量：`backend/src/auth/deployment.ts`。模板里的选择是：`emailAndPassword` 为 `false`；`allowUserToCreateOrganization` 为 `false`（插件默认是 `true`）；接纳策略 `joinDefaultTenant`（`tenancy/admission.ts` 提供 `joinDefaultTenant`、`personalTenant`、`noAdmission`）；用 `disabledPaths` 关闭会把其他成员的信息交给普通成员的 organization 端点和 `leave`（经 `auth.handler` 时返回 404），因为每个用户都加入同一个默认组织。项目改变其中一项时一起考虑另外几项。`session.create.before` 钩子无条件运行：先按 `ADMIN_EMAIL` 提升，再在用户没有任何成员关系时调用一次接纳策略，然后把会话的活动组织设为最早的成员关系。`member` 在（组织，用户）上唯一（`member_organization_user`）。前端不加 organization 客户端插件，没有组织切换器。
+- 部署的选择写在代码里，不是环境变量：`backend/src/auth/deployment.ts`。模板里的选择是：`emailAndPassword` 为 `false`；`personalSpaces` 为 `true`（每个用户有个人空间，没有活动组织的请求在里面操作）；`allowUserToCreateOrganization` 为 `true`（创建者成为 `owner`）；接纳策略 `noAdmission`（`tenancy/admission.ts` 提供 `noAdmission` 和 `joinDefaultTenant`）；`disabledPaths` 为空。所有用户共用一个组织的部署改用 `joinDefaultTenant`，并用 `disabledPaths` 关闭会把其他成员的信息交给普通成员的 organization 端点和 `leave`（经 `auth.handler` 时返回 404），列表见 `deployment.ts` 的注释。项目改变其中一项时一起考虑另外几项。`session.create.before` 钩子无条件运行：先按 `ADMIN_EMAIL` 提升，再在用户没有任何成员关系时调用一次接纳策略；个人空间开启时会话从个人空间开始（没有活动组织），关闭时从最早的成员关系开始。`member` 在（组织，用户）上唯一（`member_organization_user`）。前端不加 organization 客户端插件，没有组织切换器。
 - `backend/auth.ts`（Postgres）和 `backend/auth.d1.ts`（SQLite，用一个用完即弃的本地 SQLite 文件）只给 better-auth CLI 用，应用代码不得 import 它们。
 - 不使用 `auth init`（Hono 下无法生成可用代码）和 `auth migrate`（会绕过迁移时间线）。
 
@@ -209,14 +209,14 @@ backend/                       Hono API；src/runtime/cloudflare 和 src/runtime
   - D1：`backend/db/d1/*.sql`，按文件名顺序由 `wrangler d1 migrations apply` 执行（`wrangler.jsonc` 的 `migrations_dir`）。认证基线由 `npm run auth:generate:d1 -w backend` 生成。seed 是 `backend/db/d1-seeds/default_organization.sql`。
   - 现有内容：认证基线（Postgres 的迁移里同时建唯一索引 `member_organization_user`，D1 上它是单独的 `0002_member_unique.sql`）和 `settings`。
 - **加一个迁移要加两份**：Postgres 在 `backend/` 里 `npx kysely migrate:make <name>`；D1 在 `backend/db/d1/` 加下一个编号的 `.sql`（或在 `backend/` 里 `npx wrangler d1 migrations create DB <name>`）。两份建的是同一张表的两种写法：Postgres 用 `jsonb`、`timestamptz`；SQLite 用 JSON 文本和 ISO 8601 文本时间（D1 不能绑定 `Date`，时间由代码写入）。同一次改动里给这张表写两种存储实现，并让 SQLite 测试覆盖它（`d1SchemaDb()` 会自动执行新文件）。
-- 每张所属数据表在所有者列之前有 `tenant_id text not null references organization (id) on delete restrict`，每个包含所有者列的主键、唯一约束、复合外键和索引都把 `tenant_id` 放在它前面；平台级的表和 better-auth 的表没有这一列。两套迁移里的新表都照此办理。
+- 每张所属数据表在所有者列之前有 `tenant_id text not null`（没有指向 `organization` 的外键，因为个人空间没有行），并带检查约束 `check (substr(tenant_id, 1, 9) <> 'personal:' or tenant_id = 'personal:' || <所有者列>)`；每个包含所有者列的主键、唯一约束、复合外键和索引都把 `tenant_id` 放在它前面；平台级的表和 better-auth 的表没有这一列。两套迁移里的新表都照此办理。
 - **D1 的限制和较弱的保证**（有意为之，不要悄悄绕过）：
   - 没有交互式事务，也没有行锁。`infra/d1/dialect.ts` 在开始事务时抛错（原实现是空操作，会让代码以为自己有原子性）；在 D1 上跑的代码只能用单条语句。
   - 设置的 patch 在 SQLite 上是按命名空间乐观写入的（`infra/sqlite/settings.ts`）：读出行、在代码里合并、只在存的值仍是读到的那个时写回，否则重试；同一命名空间里两个并发 patch 改不同成员都会生效（与 Postgres 相同）；连输 8 次后 patch 报错，不覆盖别人的写入。一个 patch 涉及多个命名空间时逐个写入，**不是原子的**：中途失败时前面的命名空间已经改了（Postgres 上是一个事务）。
-  - 租户的写入（加成员、建组织）在两种数据库上都是单条幂等语句（`on conflict … do nothing`），保证相同。
+  - 我们自己的租户写入（接纳时加成员）在两种数据库上都是单条幂等语句（`on conflict … do nothing`），保证相同；建组织走 better-auth 的插件（见下一条）。
   - better-auth 在 D1 上不用事务（见上）。
   - 需要多条语句一起成功的新功能，在 D1 上要么设计成单条语句或幂等的步骤，要么写明它在 D1 上保证更弱；不要假装有事务。
-- 默认组织（id 和 slug 都是 `default`）由 seed 创建，不是迁移；每个库在第一次迁移之后运行一次（命令见上表），再运行不改变任何东西。没有它时登录照常，但每个 API 调用都返回 403 `NO_TENANT`。
+- 默认组织（id 和 slug 都是 `default`）由 seed 创建，不是迁移；只有使用 `joinDefaultTenant` 的部署需要它，每个库在第一次迁移之后运行一次（命令见上表），再运行不改变任何东西。没有它时 `joinDefaultTenant` 不接纳任何人并记一条警告。
 - 每个迁移只引用它之前的迁移；Postgres 迁移的 `down` 删掉它的 `up` 建的东西（D1 的迁移没有 down）。新模块的表放进它自己的新迁移。
 - 仅在开发库执行、尚未发布的迁移可以直接修订或删除；开发库重置后从空库执行当前迁移，不为兼容可重置的开发历史而再叠加迁移。已发布或在非一次性环境执行的迁移及其 `.sql` 冻结，后续 schema 变化必须新建迁移。从未部署过的项目可以修订或删除模板带来的迁移。
 - 生产环境的迁移由人手动执行；CI、部署、应用进程和运行时镜像都不执行迁移。
@@ -226,7 +226,7 @@ backend/                       Hono API；src/runtime/cloudflare 和 src/runtime
 
 本节随工作更新：任务覆盖其中某一项时，在同一次改动里删除或改写它。
 
-- **租户之上**：只做了分区（每行数据属于租户加用户）。没有做的：设置的租户和平台作用域及其解析顺序（`settings.tenant_id` 现在非空，平台作用域要放宽这一列并决定它的键）；租户管理员、成员管理和邀请页面，以及组织切换器；把 OIDC claim 映射为成员关系；属于组织的 API key。已知事实：做组织切换器之前必须先修好登出不清 SWR 缓存（`frontend/src/features/auth/use-sign-out.ts`），否则切换后会短暂显示上一个租户的数据；better-auth 移除成员时只清掉执行移除的那个会话的 `activeOrganizationId`，所以 `requireAuth` 每个请求都核对成员关系，不能改成信任缓存的会话；开放成员管理或 `leave` 时，重新审视 `auth/deployment.ts` 的 `disabledPaths`。
+- **租户之上**：只做了分区（每行数据属于租户加用户）。没有做的：设置的租户和平台作用域及其解析顺序（`settings.tenant_id` 现在非空，平台作用域要放宽这一列并决定它的键）；前端的组织页面（创建、切换、成员管理和邀请；后端的 organization 端点都已开放）；邀请邮件（插件的 `sendInvitationEmail` 没有设置，邀请只建记录）；在个人空间和组织之间移动数据；把 OIDC claim 映射为成员关系；属于组织的 API key。已知事实：做组织切换器之前必须先修好登出不清 SWR 缓存（`frontend/src/features/auth/use-sign-out.ts`），否则切换后会短暂显示上一个租户的数据；better-auth 移除成员时只清掉执行移除的那个会话的 `activeOrganizationId`，所以 `requireAuth` 每个请求都核对成员关系，不能改成信任缓存的会话；改用 `joinDefaultTenant` 时，按 `auth/deployment.ts` 的注释在 `disabledPaths` 里关闭成员列表和 `leave`。
 - **没有管理界面**：`POST /api/admin/secrets/reencrypt` 和 better-auth 的 admin 接口只能直接调用；前端没有 admin 页面和导航项。
 - **设置和密钥加密没有使用方**：`settings-registry.ts` 和 `app/settings-sections.ts` 是空的，`secrets.use` 没有调用方。两者靠自己的测试保持正确，第一个使用方由项目加。
 - **D1 的保证较弱**（见“数据库与迁移”）：设置的多命名空间 patch 不是原子的；better-auth 的多语句写入不在事务里；内存 `rateLimit` 在 Workers 上按 isolate 计。

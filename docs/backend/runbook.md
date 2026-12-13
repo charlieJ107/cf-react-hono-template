@@ -16,10 +16,11 @@ Rules for both:
 
 - A person runs migrations by hand, before the new version of the application starts. CI, a
   deploy, the application and the Docker image never run them.
-- The default organization (id and slug `default`) is created by the seed, once per database,
+- The default organization (id and slug `default`) is needed only by a deployment that admits
+  users with `joinDefaultTenant`. Such a deployment creates it with the seed, once per database,
   after the first migration. Running it again changes nothing, also after the organization was
-  renamed. Without it, sign-in works and every API call answers 403 `NO_TENANT`
-  ([tenancy design](../tenancy/design.md) §7).
+  renamed. Without it, that strategy admits nobody and logs a warning
+  ([tenancy design](../tenancy/design.md) §7). With the shipped choices, skip it.
 - Unpublished migrations that ran only in disposable development databases may be edited or
   removed; reset the development database and apply the current set from empty. Published
   migrations, or migrations applied anywhere that is not disposable, are frozen: a later schema
@@ -33,7 +34,7 @@ Run from the repository root (the scripts run `wrangler` in `backend/`).
 |---|---|
 | Apply pending migrations to the local development database | `npm run db:migrate:d1:local` |
 | Apply pending migrations to the deployed database | `npm run db:migrate:d1:remote` |
-| Create the default organization | `npm run db:seed:d1:local` / `npm run db:seed:d1:remote` |
+| Create the default organization (`joinDefaultTenant` only) | `npm run db:seed:d1:local` / `npm run db:seed:d1:remote` |
 | List applied and pending migrations | `npx wrangler d1 migrations list DB --local` (or `--remote`), in `backend/` |
 | Create the deployed database (once) | `npx wrangler d1 create <name>` in `backend/`, then put the returned id into `d1_databases[0].database_id` of `backend/wrangler.jsonc` |
 | Run one statement | `npx wrangler d1 execute DB --local --command "select …"` (or `--remote`), in `backend/` |
@@ -53,7 +54,7 @@ Run from the repository root (the scripts run `wrangler` in `backend/`).
 | Task | Command |
 |---|---|
 | Apply all pending migrations | `npm run db:migrate` (repo root) |
-| Create the default organization | `npm run db:seed` (repo root; it is the only seed). To run it alone when a project has added other seeds: `npm exec -w backend -- kysely seed:run --specific 1792362343212_default_organization` |
+| Create the default organization (`joinDefaultTenant` only) | `npm run db:seed` (repo root; it is the only seed). To run it alone when a project has added other seeds: `npm exec -w backend -- kysely seed:run --specific 1792362343212_default_organization` |
 | List applied / pending | `npx kysely migrate:list` (in `backend/`) |
 | Create a migration | `npx kysely migrate:make <name>` (in `backend/`) |
 | Roll back the last one (dev only) | `npx kysely migrate:down` (in `backend/`) |
@@ -73,9 +74,10 @@ A table is added to both sets in the same change:
 2. D1: the next numbered `.sql` file in `backend/db/d1/` with the same table in SQLite's terms:
    JSON as `text`, times as `text` holding ISO 8601 written by the code (D1 binds no `Date`),
    booleans as `integer`.
-3. An owned table has `tenant_id text not null references organization (id) on delete restrict`
-   directly before its owner column, in every key that contains the owner column
-   ([tenancy design](../tenancy/design.md) §3). Add the table to `tenantNotNull` or `platformWide`
+3. An owned table has `tenant_id text not null` directly before its owner column, in every key
+   that contains the owner column, and the check
+   `check (substr(tenant_id, 1, 9) <> 'personal:' or tenant_id = 'personal:' || <owner column>)`;
+   no foreign key to `organization` ([tenancy design](../tenancy/design.md) §3). Add the table to `tenantNotNull` or `platformWide`
    in `backend/test/tenancy-postgres.ts`, which fails on a table it does not know.
 4. Write the storage for both databases (`infra/postgres/`, `infra/sqlite/`) and run one contract
    suite against both. The SQLite tests load every file of `db/d1/` automatically.

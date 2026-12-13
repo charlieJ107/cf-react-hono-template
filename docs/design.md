@@ -104,7 +104,7 @@ There are two migration sets, and each table exists in both.
 |---|---|---|
 | Migrations | `backend/db/migrations/*.ts`, kysely-ctl, recorded in `kysely_migration` | `backend/db/d1/*.sql`, applied by `wrangler d1 migrations apply` |
 | Auth schema | `auth generate` through `backend/auth.ts` into `db/sql/`, executed by a migration | `auth generate` through `backend/auth.d1.ts`; the output is kept as a numbered file of `db/d1/` |
-| Default organization | seed `db/seeds/…_default_organization.ts` | seed `db/d1-seeds/default_organization.sql` |
+| Default organization (`joinDefaultTenant` only) | seed `db/seeds/…_default_organization.ts` | seed `db/d1-seeds/default_organization.sql` |
 | JSON | `jsonb` | text holding JSON |
 | Times | `timestamptz` | ISO 8601 text, written by the code |
 | Transactions | yes | no interactive transactions |
@@ -123,9 +123,9 @@ across statements, and there are no row locks. The template does not hide this
   different members both take effect, as on Postgres. A patch that names several namespaces is
   one transaction on Postgres and a sequence of independent writes on SQLite, so a failure in
   between leaves the earlier namespaces changed ([settings design](settings/design.md) §4).
-- **Tenancy writes are the same on both.** Adding a member and creating an organization are
-  single idempotent statements (`on conflict … do nothing`); neither database needs a
-  transaction for them.
+- **Tenancy writes are the same on both.** Adding a member at admission is a single idempotent
+  statement (`on conflict … do nothing`); neither database needs a transaction for it. A
+  personal space is written nowhere: it has no row.
 
 A feature that needs several statements to succeed together is designed, on D1, as one statement
 or as idempotent steps, or it states that its guarantee is weaker there.
@@ -148,12 +148,13 @@ have one source, `auth/options.ts`, used by both runtimes and by the CLI entries
 `bearer`, and `genericOAuth` for the OIDC provider when its client id and secret are set.
 
 What a deployment chooses is code, not environment: `auth/deployment.ts` holds whether email
-and password sign-in is on, whether users may create organizations, the admission strategy and
+and password sign-in is on, whether users have personal spaces, whether users may create organizations, the admission strategy and
 the organization endpoints switched off. The frontend mirrors the one choice it shows
 (`features/auth/deployment.ts`).
 
-A tenant is an organization. Every signed-in request resolves to one owner, a tenant and a
-user, in `requireAuth`; routes reach owned data only through it. Details:
+A tenant is the user's personal space or an organization. Every signed-in request resolves to
+one owner, a tenant and a user, in `requireAuth` (the active organization if the user is still a
+member of it, otherwise the personal space); routes reach owned data only through it. Details:
 [tenancy design](tenancy/design.md).
 
 ## 6. Secrets and configuration

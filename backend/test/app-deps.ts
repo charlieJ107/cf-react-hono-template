@@ -1,6 +1,6 @@
 import type { AppDeps } from "../src/app.js";
 import { testSettings } from "./settings.js";
-import { oneTenant } from "./tenancy.js";
+import { noMemberships } from "./tenancy.js";
 
 /**
  * Every app dependency but `auth`, for route tests: `createApp({ ...testAppDeps(), auth, … })` with
@@ -10,8 +10,8 @@ import { oneTenant } from "./tenancy.js";
  */
 export function testAppDeps(): Omit<AppDeps, "auth"> {
   return {
-    // Every user is a member of exactly TEST_TENANT, so each session resolves to ownerOf(user.id).
-    memberships: oneTenant,
+    // Nobody is a member of an organization, so each session resolves to the user's personal space.
+    memberships: noMemberships,
     // No consumer of the cipher: re-encryption rewrites nothing.
     secrets: { reencrypt: async () => [] },
     // Every user has the defaults until a test patches them.

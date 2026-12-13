@@ -15,7 +15,7 @@
 两边共同的规则：
 
 - 迁移由人手动执行，在应用的新版本启动之前。CI、部署、应用和 Docker 镜像都不执行迁移。
-- 默认组织（id 和 slug 都是 `default`）由 seed 创建，每个数据库在第一次迁移之后运行一次。再次运行不改变任何东西，组织被改名之后也一样。没有它时登录照常，但每个 API 调用都返回 403 `NO_TENANT`（[tenancy 设计](../tenancy/design.zh-CN.md) §7）。
+- 默认组织（id 和 slug 都是 `default`）只有用 `joinDefaultTenant` 接纳用户的部署才需要。这样的部署用 seed 创建它，每个数据库在第一次迁移之后运行一次。再次运行不改变任何东西，组织被改名之后也一样。没有它时这个策略不接纳任何人并记一条警告（[tenancy 设计](../tenancy/design.zh-CN.md) §7）。使用模板默认选择时跳过这一步。
 - 只在一次性的开发库里执行过、尚未发布的迁移可以修改或删除；重置开发库，从空库执行当前的迁移。已发布的迁移，或在任何非一次性环境里执行过的迁移，是冻结的：之后的 schema 变化要新建迁移。生成的 SQL 同样如此。
 
 ## D1
@@ -26,7 +26,7 @@
 |---|---|
 | 在本地开发库上执行待执行的迁移 | `npm run db:migrate:d1:local` |
 | 在已部署的数据库上执行待执行的迁移 | `npm run db:migrate:d1:remote` |
-| 创建默认组织 | `npm run db:seed:d1:local` / `npm run db:seed:d1:remote` |
+| 创建默认组织（仅 `joinDefaultTenant`） | `npm run db:seed:d1:local` / `npm run db:seed:d1:remote` |
 | 列出已执行和待执行的迁移 | 在 `backend/` 里 `npx wrangler d1 migrations list DB --local`（或 `--remote`） |
 | 创建要部署的数据库（一次） | 在 `backend/` 里 `npx wrangler d1 create <name>`，再把返回的 id 填进 `backend/wrangler.jsonc` 的 `d1_databases[0].database_id` |
 | 执行一条语句 | 在 `backend/` 里 `npx wrangler d1 execute DB --local --command "select …"`（或 `--remote`） |
@@ -40,7 +40,7 @@
 | 任务 | 命令 |
 |---|---|
 | 执行所有待执行的迁移 | `npm run db:migrate`（仓库根目录） |
-| 创建默认组织 | `npm run db:seed`（仓库根目录；它是唯一的 seed）。项目加了别的 seed 之后要单独运行它：`npm exec -w backend -- kysely seed:run --specific 1792362343212_default_organization` |
+| 创建默认组织（仅 `joinDefaultTenant`） | `npm run db:seed`（仓库根目录；它是唯一的 seed）。项目加了别的 seed 之后要单独运行它：`npm exec -w backend -- kysely seed:run --specific 1792362343212_default_organization` |
 | 列出已执行／待执行的迁移 | `npx kysely migrate:list`（在 `backend/` 里） |
 | 创建迁移 | `npx kysely migrate:make <name>`（在 `backend/` 里） |
 | 回滚最后一个（仅限开发） | `npx kysely migrate:down`（在 `backend/` 里） |
@@ -55,7 +55,7 @@
 
 1. Postgres：在 `backend/` 里 `npx kysely migrate:make <name>`，然后写 `up` 和 `down`。
 2. D1：在 `backend/db/d1/` 里加下一个编号的 `.sql` 文件，用 SQLite 的写法建同一张表：JSON 存成 `text`，时间存成由代码写入的 ISO 8601 `text`（D1 不能绑定 `Date`），布尔值存成 `integer`。
-3. 所属数据表在所有者列之前有 `tenant_id text not null references organization (id) on delete restrict`，并出现在每个包含所有者列的键里（[tenancy 设计](../tenancy/design.zh-CN.md) §3）。把这张表加进 `backend/test/tenancy-postgres.ts` 的 `tenantNotNull` 或 `platformWide`，这个脚本遇到它不认识的表会失败。
+3. 所属数据表在所有者列之前有 `tenant_id text not null`，它出现在每个包含所有者列的键里，并带检查约束 `check (substr(tenant_id, 1, 9) <> 'personal:' or tenant_id = 'personal:' || <所有者列>)`；没有指向 `organization` 的外键（[tenancy 设计](../tenancy/design.zh-CN.md) §3）。把这张表加进 `backend/test/tenancy-postgres.ts` 的 `tenantNotNull` 或 `platformWide`，这个脚本遇到它不认识的表会失败。
 4. 给两种数据库各写一个存储实现（`infra/postgres/`、`infra/sqlite/`），用同一套契约测试跑两者。SQLite 测试会自动加载 `db/d1/` 的每个文件。
 5. 执行：`npm run db:migrate:d1:local` 和 `npm run db:migrate`。
 

@@ -4,13 +4,12 @@ import { sql, type Kysely } from "kysely";
 import { down, up } from "../db/migrations/1792362343220_settings.js";
 import { createPostgresDb } from "../src/infra/postgres/db.js";
 import { createPostgresSettings, type SettingsTables } from "../src/infra/postgres/settings.js";
-import { createOwnerTables } from "./postgres-tenancy.js";
 import { settingsContract } from "./settings-contract.js";
 
 // Real-Postgres acceptance for settings/store. Run with
 // node --env-file=.env --import tsx backend/test/settings-postgres.ts [--allow-remote].
-// The suite runs in a fresh UUID schema holding a minimal organization table (createOwnerTables) and
-// the settings migration, reached through the host without the pooler; the schema is dropped at the end.
+// The suite runs in a fresh UUID schema holding only the settings migration (it references no other
+// table), reached through the host without the pooler; the schema is dropped at the end.
 // Two pools stand for two backend instances, so the concurrent patches are real concurrent statements.
 const connection = new URL(process.env.DATABASE_URL!);
 if (!["localhost", "127.0.0.1", "[::1]"].includes(connection.hostname) && !process.argv.includes("--allow-remote")) {
@@ -27,7 +26,6 @@ try {
   await first.schema.createSchema(schema).execute();
   try {
     const tenants = ["tenant-1", "tenant-2"] as const;
-    await createOwnerTables(first, { users: [], tenants: [...tenants] });
     await migrate(up);
     // down then up succeeds.
     await migrate(down);
@@ -47,12 +45,14 @@ try {
     assert.equal(key.rows[0]!.columns, "scope,tenant_id,subject_id,namespace");
     await assert.rejects(sql`insert into settings (scope, tenant_id, subject_id, namespace, value) values ('tenant', 'tenant-1', 't', 'chat', '{}')`.execute(first), { code: "23514" });
 
-    // The tenant must exist, and an organization with settings cannot be deleted.
-    await assert.rejects(sql`insert into settings (scope, tenant_id, subject_id, namespace, value) values ('user', 'nowhere', 't', 'chat', '{}')`.execute(first), { code: "23503" });
+    // tenancy/owner "Owned tables carry the tenant in their keys": a personal tenant only on its own
+    // user's rows; an organization tenant id is not checked against organization (no foreign key).
+    await assert.rejects(sql`insert into settings (scope, tenant_id, subject_id, namespace, value) values ('user', 'personal:v', 'u', 'chat', '{}')`.execute(first), { code: "23514" });
+    await sql`insert into settings (scope, tenant_id, subject_id, namespace, value) values ('user', 'personal:u', 'u', 'chat', '{}')`.execute(first);
+    await sql`delete from settings where subject_id = 'u'`.execute(first);
 
     const repository = createPostgresSettings(first);
     const { races } = await settingsContract({ repository, concurrent: createPostgresSettings(second), tenants });
-    await assert.rejects(sql`delete from organization where id = 'tenant-2'`.execute(first), { code: "23001" });
     const deleted = { tenantId: tenants[0], ownerId: "deleted" };
 
     // A soft-deleted row reads as absent and a later patch revives it without its old members.
@@ -61,7 +61,7 @@ try {
     assert.deepEqual(await repository.read("user", deleted), {});
     assert.deepEqual(await repository.patch("user", deleted, [{ namespace: "chat", set: { memory: true }, reset: [] }]), { chat: { memory: true } });
 
-    summary = `settings/store passed (${races} concurrent patch races on two pools), with the table shape, primary key, tenant foreign key, scope CHECK and down/up checked.`;
+    summary = `settings/store passed (${races} concurrent patch races on two pools), with the table shape, primary key, personal-tenant CHECK, scope CHECK and down/up checked.`;
   } finally {
     await first.schema.dropSchema(schema).cascade().execute();
   }

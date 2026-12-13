@@ -7,15 +7,16 @@ import { sql, type Kysely } from "kysely";
 import { Migrator, type Migration } from "kysely/migration";
 import { seed } from "../db/seeds/1792362343212_default_organization.js";
 import { createPostgresDb } from "../src/infra/postgres/db.js";
-import { admitAndChooseTenant, joinDefaultTenant, personalTenant } from "../src/tenancy/admission.js";
+import { admitAndChooseTenant, joinDefaultTenant } from "../src/tenancy/admission.js";
 import { createTenancyStore } from "../src/tenancy/store.js";
 
 // Real-Postgres acceptance for tenancy. Run with
 // node --env-file=.env --import tsx backend/test/tenancy-postgres.ts [--allow-remote].
 // Runs the whole migration timeline in a fresh UUID schema (through the host without the pooler),
-// checks the tenant column and keys of every table against tenancy/owner "Owned tables carry the
-// tenant in their keys", the auth baseline's member index, the default-organization seed run twice,
-// and the Kysely tenancy store under concurrent admissions; the schema is dropped at the end.
+// checks the tenant column, the personal-tenant CHECK and the keys of every table against
+// tenancy/owner "Owned tables carry the tenant in their keys", the auth baseline's member index, the
+// default-organization seed run twice, and the Kysely tenancy store under concurrent admissions;
+// the schema is dropped at the end.
 const connection = new URL(process.env.DATABASE_URL!);
 if (!["localhost", "127.0.0.1", "[::1]"].includes(connection.hostname) && !process.argv.includes("--allow-remote")) {
   throw new Error("Pass --allow-remote to use a remote database.");
@@ -63,18 +64,22 @@ try {
       if (row.owner) assert.notEqual(row.tenant, null, `${row.table_name} has an owner column and a tenant column`);
     }
 
-    // Every tenant_id references organization (id) with ON DELETE RESTRICT.
-    const foreign = await sql<{ table_name: string; delete_rule: string }>`
-      select tc.table_name, rc.delete_rule from information_schema.table_constraints tc
-      join information_schema.referential_constraints rc on rc.constraint_schema = tc.constraint_schema and rc.constraint_name = tc.constraint_name
-      join information_schema.key_column_usage k on k.constraint_schema = tc.constraint_schema and k.constraint_name = tc.constraint_name
-      join information_schema.constraint_column_usage u on u.constraint_schema = tc.constraint_schema and u.constraint_name = tc.constraint_name
-      where tc.table_schema = ${schema} and tc.constraint_type = 'FOREIGN KEY' and k.column_name = 'tenant_id' and u.table_name = 'organization'
-        and (select count(*) from information_schema.key_column_usage k2 where k2.constraint_schema = tc.constraint_schema and k2.constraint_name = tc.constraint_name) = 1`.execute(db);
-    const restricted = new Map(foreign.rows.map((row) => [row.table_name, row.delete_rule]));
+    // Every owned table keeps a personal tenant to its own user (a CHECK naming the 'personal:' prefix)
+    // and has no foreign key from tenant_id to organization: a personal space has no row.
+    const checks = await sql<{ table_name: string; definition: string }>`
+      select t.relname as table_name, pg_get_constraintdef(c.oid) as definition
+      from pg_constraint c join pg_class t on t.oid = c.conrelid join pg_namespace n on n.oid = t.relnamespace
+      where n.nspname = ${schema} and c.contype = 'c'`.execute(db);
     for (const name of [...tenantNotNull]) {
-      assert.equal(restricted.get(name), "RESTRICT", `${name}.tenant_id references organization on delete restrict`);
+      assert.ok(checks.rows.some((row) => row.table_name === name && row.definition.includes("personal:") && row.definition.includes("tenant_id")),
+        `${name} has the personal-tenant CHECK`);
     }
+    const tenantForeign = await sql<{ table_name: string }>`
+      select tc.table_name from information_schema.table_constraints tc
+      join information_schema.key_column_usage k on k.constraint_schema = tc.constraint_schema and k.constraint_name = tc.constraint_name
+      where tc.table_schema = ${schema} and tc.constraint_type = 'FOREIGN KEY' and k.column_name = 'tenant_id'
+        and (select count(*) from information_schema.key_column_usage k2 where k2.constraint_schema = tc.constraint_schema and k2.constraint_name = tc.constraint_name) = 1`.execute(db);
+    assert.deepEqual(tenantForeign.rows, [], "no single-column foreign key on tenant_id");
 
     // Every unique index or primary key that contains an owner column has tenant_id before it.
     const keys = await sql<{ table_name: string; index_name: string; columns: string[] }>`
@@ -116,16 +121,12 @@ try {
     const chosen = await Promise.all([1, 2, 3].map(() => admitAndChooseTenant(store, joinDefaultTenant(store), "u1")));
     assert.deepEqual(chosen, ["default", "default", "default"]);
     assert.deepEqual(await store.tenantsOf("u1"), ["default"]);
-    // A personal organization: under concurrency one attempt creates it and the other is refused
-    // (a taken slug is never joined); the earliest membership stays first.
-    const attempts = await Promise.allSettled([1, 2].map(() => personalTenant(store)({ id: "u2", email: "u2@example.com", name: "U2" })));
-    const personal = attempts.flatMap((a) => (a.status === "fulfilled" ? [a.value] : []));
-    assert.equal(personal.length, 1, "one personal organization is created, the other attempt is refused");
-    assert.match(String((attempts.find((a) => a.status === "rejected") as PromiseRejectedResult).reason), /taken/);
-    await store.addMember({ tenantId: personal[0]!.tenantId, userId: "u2", role: "owner" });
+    // Memberships in creation order; adding one again changes nothing.
+    await sql`insert into organization (id, name, slug, "createdAt") values ('team', 'Team', 'team', now())`.execute(db);
+    await store.addMember({ tenantId: "team", userId: "u2", role: "owner" });
     await store.addMember({ tenantId: "default", userId: "u2", role: "member" });
-    await store.addMember({ tenantId: personal[0]!.tenantId, userId: "u2", role: "owner" });
-    assert.deepEqual(await store.tenantsOf("u2"), [personal[0]!.tenantId, "default"]);
+    await store.addMember({ tenantId: "team", userId: "u2", role: "owner" });
+    assert.deepEqual(await store.tenantsOf("u2"), ["team", "default"]);
     // The database refuses a second membership of the same user in the same organization.
     await assert.rejects(sql`insert into member (id, "organizationId", "userId", role, "createdAt") values ('m', 'default', 'u1', 'member', now())`.execute(db), { code: "23505" });
 

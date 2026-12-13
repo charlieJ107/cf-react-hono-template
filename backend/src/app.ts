@@ -10,7 +10,8 @@ import type { Secrets } from "./secrets/index.js";
 import { settings } from "./routes/settings.js";
 import type { Settings } from "./modules/settings/index.js";
 import type { SettingsDefinitions } from "./settings-registry.js";
-import type { MemberListing, Memberships } from "./tenancy/store.js";
+import { deployment } from "./auth/deployment.js";
+import type { Memberships } from "./tenancy/store.js";
 
 /**
  * Dependencies assembled by runtime/<platform>/ and injected into the platform-neutral app. A feature's
@@ -20,10 +21,10 @@ export interface AppDeps {
   /** better-auth; `$context` gives the trusted origins a WebSocket upgrade is checked against. */
   auth: Pick<Auth, "handler" | "api" | "$context">;
   /**
-   * The users' memberships in organizations (tenancy; `createTenancyStore` over the auth database on
-   * Node). `requireAuth` reads them on every request to resolve the request's owner.
+   * The users' memberships in organizations (tenancy; `createTenancyStore` over the auth database of
+   * each runtime). `requireAuth` reads them to check a session's active organization.
    */
-  memberships: Memberships & MemberListing;
+  memberships: Memberships;
   /**
    * The cipher of stored secrets (secrets/cipher): `POST /api/admin/secrets/reencrypt` re-encrypts
    * every consumer's stale rows. Route tests that need no consumer pass one that rewrites nothing.
@@ -46,8 +47,9 @@ export interface AppDeps {
  * (http/log-context.ts).
  */
 export const createApp = (deps: AppDeps) => {
-  // What requireAuth needs: the session from better-auth, the tenant from the memberships.
-  const auth = { api: deps.auth.api, $context: deps.auth.$context, memberships: deps.memberships };
+  // What requireAuth needs: the session from better-auth, the tenant from the memberships and the
+  // deployment's personal-space choice.
+  const auth = { api: deps.auth.api, $context: deps.auth.$context, memberships: deps.memberships, personalSpaces: deployment.personalSpaces };
   return new Hono()
     .basePath("/api")
     .use(assignRequestId)

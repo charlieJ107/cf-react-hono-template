@@ -5,8 +5,8 @@ Makes better-auth organizations the tenants of a deployment: memberships, the de
 
 ## Requirements
 
-### Requirement: A tenant is a better-auth organization
-The system SHALL use better-auth's `organization` plugin as the only store of tenants and memberships: a tenant is a row of `organization`, a membership a row of `member` with a role, and a session records its active organization. A user is a member of an organization at most once. The plugin's teams and dynamic access control are not enabled.
+### Requirement: Organizations and memberships are stored by better-auth
+The system SHALL use better-auth's `organization` plugin as the only store of organizations and memberships: an organization tenant is a row of `organization`, a membership a row of `member` with a role, and a session records its active organization. A personal space (tenancy/owner) is not stored there. A user is a member of an organization at most once. The plugin's teams and dynamic access control are not enabled.
 
 #### Scenario: Shape
 - **WHEN** the auth baseline has been applied (on Postgres the migration `auth_baseline`, which also creates the index; on SQLite, that is Cloudflare D1, the files `0001_auth_baseline.sql` and `0002_member_unique.sql`)
@@ -27,22 +27,26 @@ create unique index member_organization_user on member ("organizationId", "userI
 - **THEN** it sees the organization plugin with the same options as the running application
 
 ### Requirement: A deployment fixes its organization settings in code
-The organization settings SHALL be values in the auth options, not environment variables. In this deployment a signed-in user cannot create an organization, an organization cannot be deleted, and an organization's number of members is not limited by the plugin's default of 100.
+The tenancy settings SHALL be values in code (`auth/deployment.ts`), not environment variables. As shipped, personal spaces are on, a signed-in user can create an organization and becomes its `owner`, an organization cannot be deleted, and an organization's number of members is not limited by the plugin's default of 100.
 
 #### Scenario: A user tries to create an organization
-- **WHEN** a signed-in user calls the plugin's create-organization endpoint
-- **THEN** it answers 403 with code `YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION`, and no organization is created
+- **WHEN** a signed-in user calls the plugin's create-organization endpoint with a free slug
+- **THEN** the organization is created, the user is its only member with role `owner`, and the session's active organization becomes it
 
 #### Scenario: Deleting an organization
 - **WHEN** an organization's owner calls the plugin's delete-organization endpoint
 - **THEN** it answers 404 with code `ORGANIZATION_DELETION_DISABLED`, and the organization and its rows remain
 
 #### Scenario: More than a hundred members
-- **WHEN** the default organization has 100 members and another user signs in for the first time
+- **WHEN** an organization has 100 members and another user is added to it
 - **THEN** the user becomes its 101st member
 
+#### Scenario: Members of an organization see each other
+- **WHEN** a member of an organization requests the plugin's list-members endpoint for it
+- **THEN** the response lists that organization's members, and no endpoint of the plugin is switched off
+
 ### Requirement: The default organization comes from a seed
-A database seed SHALL create the deployment's default organization with id `default` and slug `default`; each database has its own seed (a kysely-ctl seed for Postgres, an SQL file for Cloudflare D1). Running the seed again changes nothing. No migration and no request creates it.
+A database seed SHALL create a default organization with id `default` and slug `default` for a deployment whose admission strategy is `joinDefaultTenant`; each database has its own seed (a kysely-ctl seed for Postgres, an SQL file for Cloudflare D1). Running the seed again changes nothing. No migration and no request creates it. A deployment with the shipped choices does not need it.
 
 #### Scenario: Shape
 - **WHEN** the seed has run on a migrated database
@@ -52,8 +56,8 @@ A database seed SHALL create the deployment's default organization with id `defa
 - **WHEN** the seed runs on a database that already has the default organization, renamed by an administrator
 - **THEN** the row is unchanged
 
-### Requirement: A user without a tenant is admitted by a replaceable strategy
-When a session is created for a user who is a member of no organization, the system SHALL call the deployment's admission strategy once and, if it names a tenant, make the user a member of it with the role it gives. The strategy is one value chosen in the auth options. Three are provided: join the default organization, create a personal organization, and admit nobody. This deployment uses "join the default organization".
+### Requirement: A user without a membership is admitted by a replaceable strategy
+When a session is created for a user who is a member of no organization, the system SHALL call the deployment's admission strategy once and, if it names an organization, make the user a member of it with the role it gives. The strategy is one value chosen in `auth/deployment.ts`. Two are provided: join the default organization, and admit nobody. As shipped the strategy is "admit nobody": the user acts in their personal space.
 
 #### Scenario: Shape
 - **WHEN** a deployment chooses or writes a strategy
@@ -61,58 +65,46 @@ When a session is created for a user who is a member of no organization, the sys
 
 ```ts
 /**
- * Called while a session is created for a user with no membership. Returns the tenant the user
- * joins and the role, or null to admit nobody. A strategy may create the organization it returns.
+ * Called while a session is created for a user with no membership. Returns the organization the
+ * user joins and the role, or null to admit nobody. A strategy only joins an organization that
+ * exists; it never creates one.
  */
 type TenantAdmission = (user: { id: string; email: string; name: string }) =>
   Promise<{ tenantId: string; role: "owner" | "member" } | null>;
 
-/** The organization with slug `default`, role "member"; null when it does not exist. */
+/** The organization with slug `default`, role "member"; null and a warning when it does not exist. */
 declare const joinDefaultTenant: TenantAdmission;
-/** A new organization named after the user, role "owner". */
-declare const personalTenant: TenantAdmission;
-/** Always null: only users someone added are members. */
+/** Always null: only users someone added are members of an organization. */
 declare const noAdmission: TenantAdmission;
 ```
 
 #### Scenario: First sign-in here
-- **WHEN** a new user signs in and the default organization exists
-- **THEN** the user is a member of it with role `member`, and the session's active organization is `default`
+- **WHEN** a new user signs in
+- **THEN** the user is a member of nothing, the session has no active organization, and requests resolve to the user's personal space (tenancy/owner)
+
+#### Scenario: Joining the default organization
+- **WHEN** a deployment uses `joinDefaultTenant`, the default organization exists, and a new user signs in
+- **THEN** the user is a member of it with role `member`
 
 #### Scenario: The default organization is missing
-- **WHEN** a new user signs in on a database where the seed has not run
-- **THEN** the session is created, the user is a member of nothing, a warning is logged, and requests answer 403 `NO_TENANT` (tenancy/owner)
+- **WHEN** a deployment uses `joinDefaultTenant` on a database where the seed has not run, and a new user signs in
+- **THEN** the session is created, the user is a member of nothing and a warning is logged
 
 #### Scenario: A user who already has a tenant
 - **WHEN** a user who is a member of an organization signs in
 - **THEN** the strategy is not called and no membership is added
 
 #### Scenario: Two first sign-ins at once
-- **WHEN** two sessions are created concurrently for a new user
+- **WHEN** two sessions are created concurrently for a new user under `joinDefaultTenant`
 - **THEN** both succeed and the user has one membership
 
 ### Requirement: A new session starts in one of the user's tenants
-A session SHALL be created with its active organization set to the user's earliest membership, after admission. A user with no membership gets a session with no active organization.
+A session SHALL be created, after admission, with no active organization while personal spaces are on, so it starts in the user's personal space. With personal spaces off, its active organization is the user's earliest membership, or none for a user with no membership.
 
 #### Scenario: Several memberships
 - **WHEN** a user who joined `t1` and later `t2` signs in
-- **THEN** the session's active organization is `t1`
+- **THEN** the session has no active organization and acts in the personal space; with personal spaces off, its active organization is `t1`
 
 #### Scenario: Switching
-- **WHEN** that user calls the plugin's set-active endpoint with `t2`
-- **THEN** later requests of the session resolve to `t2` (tenancy/owner)
-
-### Requirement: A member cannot read other members in this deployment
-This deployment SHALL switch off the organization plugin's endpoints that return other members or invitees (list-members, get-full-organization, get-active-member-role, get-active-member, list-invitations) and the leave endpoint; the auth handler answers 404 for them. Every user is a member of one shared default organization, so these listings would be a directory of all users, and leaving it would leave a user with no tenant.
-
-#### Scenario: Listing members
-- **WHEN** a member of the default organization requests the plugin's list-members endpoint
-- **THEN** the response is 404 and contains no member data
-
-#### Scenario: Leaving
-- **WHEN** a member requests the plugin's leave endpoint for the default organization
-- **THEN** the response is 404 and the user is still a member
-
-#### Scenario: Switching still works
-- **WHEN** a member calls the plugin's set-active endpoint with an organization they belong to
-- **THEN** the session's active organization changes
+- **WHEN** that user calls the plugin's set-active endpoint with `t2`, and later with `null`
+- **THEN** requests of the session resolve to `t2`, and then to the personal space again (tenancy/owner)

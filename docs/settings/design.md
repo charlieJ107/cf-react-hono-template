@@ -49,7 +49,8 @@ settings (scope, tenant_id, subject_id, namespace, value jsonb, created_at, upda
 
 One row per scope, tenant, subject and namespace, holding only the members the subject changed;
 `{}` once every member was reset. `scope` is `user` (a CHECK). `tenant_id` is the tenant the
-user acts in (a foreign key to `organization`, [tenancy](../tenancy/design.md)), so the same user
+user acts in, an organization or the user's personal space (no foreign key; a CHECK keeps a
+personal tenant to its own subject, [tenancy](../tenancy/design.md) §3), so the same user
 has separate overrides in each tenant; `get`, `view` and `patch` take an `Owner`. `subject_id`
 is the user id, with no foreign key, because a platform row has no subject. `tenant_id` is not
 null; a later platform scope has no tenant, and that change relaxes the column and decides its

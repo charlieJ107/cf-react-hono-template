@@ -19,14 +19,15 @@ export const ZHUOLING_SPACE_PROVIDER_ID = "zhuoling.space";
  * plugin set — and therefore the same schema — as production.
  *
  * Pure: reads only the already-validated `env`, constructs no drivers. Callers own the Kysely instance.
- * `tenancy` replaces the organization store and the admission strategy (tests); the runtime and the
- * CLI leave it out and get the Kysely store over `db` and this deployment's strategy.
+ * `tenancy` replaces the organization store, the admission strategy and the personal-space choice
+ * (tests); the runtime and the CLI leave it out and get the Kysely store over `db` and this
+ * deployment's choices (auth/deployment.ts).
  */
 export function createAuthOptions(
   db: Kysely<any>,
   dbType: "postgres" | "sqlite",
   env: Env,
-  tenancy: { store?: TenancyStore; admission?: TenantAdmission } = {},
+  tenancy: { store?: TenancyStore; admission?: TenantAdmission; personalSpaces?: boolean } = {},
 ) {
   const oidcClientId = env.ZHUOLING_SPACE_CLIENT_ID;
   const oidcClientSecret = env.ZHUOLING_SPACE_CLIENT_SECRET;
@@ -36,6 +37,7 @@ export function createAuthOptions(
   const adminNeedsVerifiedEmail = deployment.emailAndPassword;
   const tenancyStore = tenancy.store ?? createTenancyStore(db, dbType);
   const admission = tenancy.admission ?? deployment.admission(tenancyStore);
+  const personalSpaces = tenancy.personalSpaces ?? deployment.personalSpaces;
 
   return {
     baseURL: env.BETTER_AUTH_URL,
@@ -70,7 +72,8 @@ export function createAuthOptions(
       session: {
         create: {
           // Every new session (tenancy/membership): a user with no membership is admitted by the
-          // deployment's strategy first, then the session starts in the user's earliest membership,
+          // deployment's strategy first. The session then starts in the personal space (no active
+          // organization) while personal spaces are on, otherwise in the user's earliest membership,
           // or in none. requireAuth checks the membership again on every request (tenancy/owner).
           before: async <S extends { userId: string }>(session: S) => {
             // An account that existed before ADMIN_EMAIL was set: promoted when it signs in again. The
@@ -79,7 +82,8 @@ export function createAuthOptions(
               await sql`update "user" set role = 'admin' where id = ${session.userId} and lower(email) = ${adminEmail} and role is distinct from 'admin'
                 ${adminNeedsVerifiedEmail ? sql`and "emailVerified"` : sql``}`.execute(db);
             }
-            const activeOrganizationId = await admitAndChooseTenant(tenancyStore, admission, session.userId);
+            const earliest = await admitAndChooseTenant(tenancyStore, admission, session.userId);
+            const activeOrganizationId = personalSpaces ? null : earliest;
             return { data: { ...session, activeOrganizationId } };
           },
         },
@@ -87,7 +91,8 @@ export function createAuthOptions(
     },
     plugins: [
       admin(),
-      // Tenants are organizations (tenancy/membership). Teams and dynamic access control stay off.
+      // Organizations are the tenants users share (tenancy/membership); a personal space is no
+      // organization. Teams and dynamic access control stay off.
       organization({
         allowUserToCreateOrganization: deployment.allowUserToCreateOrganization,
         // Owned rows are never deleted and their foreign keys to organization restrict.
