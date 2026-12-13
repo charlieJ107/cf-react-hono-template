@@ -1,0 +1,16 @@
+{
+  // Cloudflare Workers runtime: the Worker entry, the D1 dialect and what they import. Type-checked
+  // against the generated Worker types (worker-configuration.d.ts); bundled by Vite, never emitted here.
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.cloudflare.tsbuildinfo",
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "module": "NodeNext",
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src/runtime/cloudflare", "src/infra/d1", "worker-configuration.d.ts"]
+}
