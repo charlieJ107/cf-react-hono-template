@@ -53,7 +53,7 @@
 - 配置是 Worker 的变量和 secret（`wrangler.jsonc` 的 `vars`、`wrangler secret put`、开发时的 `backend/.dev.vars`），由和 Node 相同的 `parseEnv` 校验。
 - 数据库是 D1 绑定 `DB`，经 `infra/d1/dialect.ts`。
 - 静态资源由平台提供（`wrangler.jsonc` 的 `assets`，带单页回退）。只有 `/api/*` 先到 Worker。
-- 日志是 console 上每行一个 JSON 对象，由 Workers Logs 收集。开了 `nodejs_compat`，因为日志上下文用到 `node:async_hooks`。
+- 日志是 console 上每行一个 JSON 对象，由 Workers Logs 收集。日志上下文用到 `node:async_hooks`；兼容日期 2026-08-04 起 Node.js 兼容默认开启，所以 `wrangler.jsonc` 不设 `nodejs_compat` 标志。
 - 构建和开发都经过带 Cloudflare 插件的 Vite（`frontend/vite.config.cloudflare.ts`）：一个进程同时提供 SPA 并运行 Worker，一次构建同时产出两者。
 
 ### 3.2 Node

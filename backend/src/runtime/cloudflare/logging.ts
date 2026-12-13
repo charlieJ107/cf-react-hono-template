@@ -12,7 +12,7 @@ let configured: Promise<void> | undefined;
 /**
  * Configure every `app.*` logger of this isolate, once. Records go to the console as one JSON
  * object per line, which Workers Logs stores and indexes. `contextLocalStorage` makes `withContext`
- * work (the request id of observability/logging); `node:async_hooks` needs the `nodejs_compat` flag.
+ * work (the request id of observability/logging); `node:async_hooks` is there because Node.js compatibility is on by default from compatibility date 2026-08-04.
  */
 export function configureLogging(env: Env): Promise<void> {
   configured ??= configure({

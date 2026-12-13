@@ -70,8 +70,9 @@ The boundary is enforced twice:
 - The database is the D1 binding `DB` through `infra/d1/dialect.ts`.
 - Static assets are served by the platform (`assets` in `wrangler.jsonc`, with single-page
   fallback). Only `/api/*` reaches the Worker first.
-- Logs are one JSON object per line on the console, which Workers Logs collects. The
-  `nodejs_compat` flag is on because the logging context uses `node:async_hooks`.
+- Logs are one JSON object per line on the console, which Workers Logs collects. The logging
+  context uses `node:async_hooks`; Node.js compatibility is on by default from compatibility date
+  2026-08-04, so `wrangler.jsonc` sets no `nodejs_compat` flag.
 - Build and development go through Vite with the Cloudflare plugin
   (`frontend/vite.config.cloudflare.ts`): one process serves the SPA and runs the Worker, and
   one build produces both.

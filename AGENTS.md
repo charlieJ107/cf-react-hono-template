@@ -109,7 +109,7 @@ backend/                       Hono API；src/runtime/cloudflare 和 src/runtime
   - React Router 8 只作为路由库使用（`createBrowserRouter` + `RouterProvider`），不用 framework mode，不用 loader/action。
   - 数据请求见下方"前后端契约"中的 API 调用标准。登录会话用 better-auth 自带的 `authClient.useSession()`，不走 SWR。
   - 主题用 shadcn 官方 Vite 方案的 `components/theme-provider.tsx`，不用 `next-themes`。
-- 后端：Hono、Kysely、zod、better-auth 1.7、LogTape。Node 运行时用 `@hono/node-server` 和 `pg`，开发时用 `node --watch --import tsx`（`tsx watch` 在 `concurrently` 下无法启动）；Cloudflare 运行时用 D1 绑定（`infra/d1/dialect.ts`），Worker 开了 `nodejs_compat`（LogTape 的上下文要用 `node:async_hooks`）。
+- 后端：Hono、Kysely、zod、better-auth 1.7、LogTape。Node 运行时用 `@hono/node-server` 和 `pg`，开发时用 `node --watch --import tsx`（`tsx watch` 在 `concurrently` 下无法启动）；Cloudflare 运行时用 D1 绑定（`infra/d1/dialect.ts`），LogTape 的上下文要用 `node:async_hooks`：兼容日期 2026-08-04 起 Worker 默认开启 Node.js 兼容，`wrangler.jsonc` 不设 `nodejs_compat` 标志。兼容日期设为改动当天即可，Cloudflare 会回落到它支持的最新日期。
 
 ## 前端结构
 

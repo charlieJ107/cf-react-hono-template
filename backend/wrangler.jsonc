@@ -2,10 +2,7 @@
 	"$schema": "../node_modules/wrangler/config-schema.json",
 	"name": "cf-react-hono-template",
 	"main": "./src/runtime/cloudflare/entry.ts",
-	"compatibility_date": "2026-03-08",
-	"compatibility_flags": [
-		"nodejs_compat"
-	],
+	"compatibility_date": "2026-12-13",
 	"observability": {
 		"logs": {
 			"enabled": true,
